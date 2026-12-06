@@ -14,20 +14,20 @@ Car_Used_Data_mining/
 │   ├── evaluation.py            # SHARED: identical metrics for everyone (classification / clustering / FPM)
 │   ├── requirements.txt
 │   ├── Pola_DM.ipynb            # Frequent Pattern Mining: Apriori (hand-written, checked with mlxtend)
-│   ├── Amin_DM.ipynb            # Clustering: K-Means vs AGNES (agglomerative)
-│   ├── Mazen_DM.ipynb           # Classification: Decision Tree vs KNN
+│   ├── Amin_DM.ipynb            # Clustering: K-Means
+│   ├── Mazen_DM.ipynb           # Classification: Decision Tree
 │   └── *_trials.csv             # trial log written by each notebook
 ├── Phase2_Report.md             # group report (results from the executed notebooks)
 └── README.md
 ```
 
-Each member owns **one category**, using the algorithms taught in the labs:
+Each member implements **one algorithm** (one category), taught in the labs:
 
-| Member | Category | Algorithms |
+| Member | Category | Algorithm |
 |---|---|---|
 | Pola Emad | Frequent Pattern Mining | Apriori |
-| Amin Mohamed | Clustering | K-Means vs AGNES |
-| Mazen Moatazbellah | Classification | Decision Tree vs KNN |
+| Amin Mohamed | Clustering | K-Means |
+| Mazen Moatazbellah | Classification | Decision Tree |
 
 The notebooks are saved **with outputs** (already executed).
 

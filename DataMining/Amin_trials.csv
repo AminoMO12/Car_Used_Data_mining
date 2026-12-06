@@ -2,7 +2,4 @@ trial,algorithm,params,result,note
 1,K-Means,k=3 (default guess),silhouette=0.386,
 2,K-Means,k = 2..10 (elbow + silhouette),"best k=4, silhouette=0.401",
 3,K-Means,final k=4,"silhouette=0.401, DB=0.846",final model
-4,AGNES,"single link, k=4","silhouette=0.457, smallest cluster=1",
-5,AGNES,single/complete/average/ward x k=2..8,see tables,
-6,AGNES,"final ward link, k=3","silhouette=0.358, DB=0.948",final model
-7,AGNES,ward link at K-Means k=4,silhouette=0.347,same-k comparison
+4,K-Means,"k=4, 5 random seeds, n_init=1","silhouette 0.318-0.401, mean ARI=0.588",initialisation stability
