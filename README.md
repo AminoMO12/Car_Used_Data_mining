@@ -31,33 +31,73 @@ Each member implements **one algorithm** (one category), taught in the labs:
 
 The notebooks are saved **with outputs** (already executed).
 
+## Tools used
+
+### Software
+
+| Tool | Version | What it is used for |
+|---|---|---|
+| **Python** | **3.12** (tested on 3.12.10) | the language of all the code. ⚠️ Do **not** use 3.14 / 3.15: the pinned libraries have no ready-made builds for them, so installing fails |
+| **venv** (built into Python) | – | a separate environment in `.venv/` that holds exactly the library versions below |
+| **pip** (built into Python) | – | installs the libraries from `DataMining/requirements.txt` |
+| **VS Code** + extensions **Python** and **Jupyter** (both by Microsoft) | latest | opening and running the notebooks (`.ipynb`) |
+| **Git** | latest | cloning / pulling / pushing this repository |
+
+### Python libraries (pinned in `DataMining/requirements.txt`)
+
+| Library | Version | What it is used for |
+|---|---|---|
+| **pandas** | 2.2.3 | reading the CSV, cleaning, tables |
+| **numpy** | 2.1.3 | numerical work |
+| **scikit-learn** | 1.5.2 | K-Means, Decision Tree, `StandardScaler`, train/test split, `GridSearchCV`, metrics (F1, silhouette, …) |
+| **scipy** | 1.14.1 | required by scikit-learn |
+| **mlxtend** | 0.23.1 | reference Apriori used to verify the hand-written Apriori |
+| **matplotlib** | 3.9.2 | all plots |
+| **pyparsing** | 3.1.4 | pinned only so matplotlib does not print deprecation warnings |
+| **jupyter**, **ipykernel** | latest | running the notebooks |
+
+The versions are pinned on purpose: on Windows with **Smart App Control** turned on, the newest package
+builds are blocked (`ImportError: DLL load failed ... An Application Control policy has blocked this file`).
+These older, widely used versions are allowed. **Do not upgrade them.**
+
 ## Setup & run (Windows PowerShell)
 
-```powershell
-cd "C:\Users\mazen\OneDrive\Desktop\dataaaaaaaaaaaaaaaaaa\Car_Used_Data_mining"
-py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r DataMining\requirements.txt
-```
+1. Install **Python 3.12** from [python.org](https://www.python.org/downloads/release/python-31210/) and tick
+   **"Add python.exe to PATH"**.
+2. Clone the repository and enter it:
 
-Check the shared pre-processing prints the four spec checks:
+   ```powershell
+   git clone https://github.com/AminoMO12/Car_Used_Data_mining.git
+   cd Car_Used_Data_mining
+   ```
 
-```powershell
-.venv\Scripts\python.exe DataMining\preprocessing.py
-```
+3. Create the virtual environment **with Python 3.12** and install the libraries:
 
-Then open a notebook in VS Code, pick the `.venv` kernel, and **Restart & Run All**.
+   ```powershell
+   py -3.12 -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r DataMining\requirements.txt
+   ```
 
-## ⚠️ Python environment note (Windows Smart App Control)
+4. Check that everything works — this prints the four pre-processing checks:
 
-If Smart App Control is **On**, brand-new package builds are blocked
-(`ImportError: DLL load failed ... An Application Control policy has blocked this file`).
-That is why:
+   ```powershell
+   .venv\Scripts\python.exe DataMining\preprocessing.py
+   ```
 
-- use **Python 3.12** (not 3.15) to create the `.venv`:
-  `py -3.12 -m venv .venv`
-- `requirements.txt` **pins older, widely used versions** (numpy 2.1.3, pandas 2.2.3, scikit-learn 1.5.2, …)
-  — don't upgrade them.
-- if `jupyter nbconvert` is blocked, call it through Python: `.venv\Scripts\python.exe -m nbconvert ...`
+5. In VS Code use **File → Open Folder** on the whole `Car_Used_Data_mining` folder (not a single notebook),
+   open your notebook, click the kernel name at the top right → **Select Another Kernel → Python
+   Environments → `.venv (Python 3.12.x)`**, then **Run All**.
+
+## Troubleshooting
+
+| Error | Cause → fix |
+|---|---|
+| `pip install` fails while building numpy / pandas | the venv was made with Python 3.14+ → delete `.venv` and recreate it with `py -3.12 -m venv .venv` |
+| `DLL load failed ... Application Control policy has blocked this file` | Smart App Control blocks new builds → use Python 3.12 and the pinned versions exactly; do not upgrade packages |
+| `ModuleNotFoundError: No module named 'preprocessing'` or `'pandas'` | wrong kernel (not `.venv`), or the notebook was opened outside the project folder → open the whole folder and select the `.venv` kernel |
+| `FileNotFoundError: ... used_cars.csv` | `Data/` and `DataMining/` must stay side by side exactly as in the repository |
+| kernel still shows an old Python version | **Ctrl+Shift+P → Developer: Reload Window**, then select the `.venv` kernel again |
+| `jupyter nbconvert` is blocked | call it through Python: `.venv\Scripts\python.exe -m nbconvert ...` |
 
 ## What's shared vs individual
 
