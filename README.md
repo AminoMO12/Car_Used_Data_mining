@@ -14,20 +14,20 @@ Car_Used_Data_mining/
 │   ├── evaluation.py            # SHARED: identical metrics for everyone (classification / clustering / FPM)
 │   ├── requirements.txt
 │   ├── Pola_DM.ipynb            # Frequent Pattern Mining: Apriori (hand-written, checked with mlxtend)
-│   ├── Amin_DM.ipynb            # Clustering: K-Means
-│   ├── Mazen_DM.ipynb           # Classification: Decision Tree
+│   ├── Amin_DM.ipynb            # Clustering: K-Means vs AGNES (agglomerative)
+│   ├── Mazen_DM.ipynb           # Classification: Decision Tree vs KNN
 │   └── *_trials.csv             # trial log written by each notebook
 ├── Phase2_Report.md             # group report (results from the executed notebooks)
 └── README.md
 ```
 
-Each member implements **one algorithm** (one category), taught in the labs:
+Each member owns **one category**, using the algorithms taught in the labs:
 
-| Member | Category | Algorithm |
+| Member | Category | Algorithms |
 |---|---|---|
 | Pola Emad | Frequent Pattern Mining | Apriori |
-| Amin Mohamed | Clustering | K-Means |
-| Mazen Moatazbellah | Classification | Decision Tree |
+| Amin Mohamed | Clustering | K-Means vs AGNES |
+| Mazen Moatazbellah | Classification | Decision Tree vs KNN |
 
 The notebooks are saved **with outputs** (already executed).
 
@@ -49,8 +49,8 @@ The notebooks are saved **with outputs** (already executed).
 |---|---|---|
 | **pandas** | 2.2.3 | reading the CSV, cleaning, tables |
 | **numpy** | 2.1.3 | numerical work |
-| **scikit-learn** | 1.5.2 | K-Means, Decision Tree, `StandardScaler`, train/test split, `GridSearchCV`, metrics (F1, silhouette, …) |
-| **scipy** | 1.14.1 | required by scikit-learn |
+| **scikit-learn** | 1.5.2 | K-Means, Decision Tree, KNN, `StandardScaler`, train/test split, `GridSearchCV`, metrics (F1, silhouette, …) |
+| **scipy** | 1.14.1 | AGNES (`linkage`, `fcluster`) and the dendrograms; also required by scikit-learn |
 | **mlxtend** | 0.23.1 | reference Apriori used to verify the hand-written Apriori |
 | **matplotlib** | 3.9.2 | all plots |
 | **pyparsing** | 3.1.4 | pinned only so matplotlib does not print deprecation warnings |

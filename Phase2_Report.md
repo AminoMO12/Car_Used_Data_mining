@@ -18,16 +18,13 @@ listings to answer three questions:
 2. **What natural market segments exist?** — Clustering
 3. **Can we predict a car's price band from its attributes?** — Classification
 
-### Work split (one algorithm per member)
+### Work split (one category per member)
 
-| Member | Category | Algorithm | Source in the course |
+| Member | Category | Algorithm(s) | Source in the course |
 |---|---|---|---|
 | **Pola Emad** | Frequent Pattern Mining | **Apriori** (hand-written, verified with mlxtend) | Lab 5, Association Rules lecture |
-| **Amin Mohamed** | Clustering | **K-Means** | Clustering lab, Lecture 7 |
-| **Mazen Moatazbellah** | Classification | **Decision Tree** | Lab 4, Lectures 8–9 |
-
-Following the TA's clarification, each student implements **one** algorithm. Within each chapter the
-comparison is therefore between the **default trial and the tuned model** of that algorithm.
+| **Amin Mohamed** | Clustering | **K-Means** vs **AGNES** (agglomerative hierarchical) | Clustering lab, Lecture 7 |
+| **Mazen Moatazbellah** | Classification | **Decision Tree** vs **K-Nearest Neighbours** | Lab 4, Lectures 8–9 |
 
 The pre-processing (`preprocessing.py`), the evaluation helpers (`evaluation.py`) and this report are group
 work; each notebook (`<Name>_DM.ipynb`) and its trial log (`<Name>_trials.csv`) is individual work.
@@ -39,9 +36,13 @@ work; each notebook (`<Name>_DM.ipynb`) and its trial log (`<Name>_trials.csv`) 
   repeat. Strong rules A ⇒ B are then generated from the frequent itemsets with a confidence threshold.
 - **K-Means** chooses k centres, assigns every object to its nearest centre, moves each centre to the mean of
   its objects, and repeats until the centres stop moving.
+- **AGNES** starts with every object as its own cluster and repeatedly merges the two closest clusters; the
+  linkage (single, complete, average, Ward) defines "closest". Cutting the dendrogram gives k clusters.
 - **Decision Tree** splits the data recursively on the attribute with the highest information gain (lowest
   impurity) until the leaves are pure or a stopping rule applies; a car is classified by following the tests
   to a leaf.
+- **KNN** stores the training data and labels a new car by the majority class of its k nearest neighbours
+  under a distance measure (Euclidean or Manhattan).
 
 ---
 
@@ -56,8 +57,8 @@ work; each notebook (`<Name>_DM.ipynb`) and its trial log (`<Name>_trials.csv`) 
 
 **Why only the Egyptian listings?** The Phase 1 warehouse holds two sources in two currencies (USD and EGP).
 Mining a price-related target across mixed currencies would be meaningless without a conversion, so the
-single-currency Egyptian listings were exported. At 8.8k rows every algorithm runs on the complete data
-without sampling.
+single-currency Egyptian listings were exported. At 8.8k rows every algorithm — including AGNES, which needs
+the full distance matrix — runs on the complete data without sampling.
 
 ---
 
@@ -70,8 +71,8 @@ flowchart TD
     C --> D["Data/used_cars.csv<br/>Egyptian listings, 8,831 rows"]
     D --> E["preprocessing.py<br/>clean · derive PriceBand · encode · scale"]
     E --> F["Pola — Frequent Pattern Mining<br/>items = attribute values → Apriori"]
-    E --> G["Amin — Clustering<br/>4 numeric attributes, standardised → K-Means"]
-    E --> H["Mazen — Classification<br/>80/20 stratified split → Decision Tree"]
+    E --> G["Amin — Clustering<br/>4 numeric attributes, standardised → K-Means / AGNES"]
+    E --> H["Mazen — Classification<br/>80/20 stratified split → Decision Tree / KNN"]
     F --> I["support · confidence · lift"]
     G --> J["silhouette · Davies-Bouldin · Calinski-Harabasz"]
     H --> K["macro-F1 · accuracy · ROC-AUC · confusion matrix"]
@@ -99,9 +100,10 @@ Output of `python DataMining/preprocessing.py`:
    (`drop_first=True`), giving **212 features** (209 dummies + `Year, Engine_CC, Kilometers_Driven`).
    For frequent pattern mining each value becomes an item instead (e.g. `Brand=Toyota`).
 4. **Normalization:** ranges differ enormously — Year 1964–2023, Engine_CC 800–6,000,
-   Kilometers_Driven 0–520,000, Price 14,000–6,200,000. K-Means is distance-based, so its attributes are
-   standardised with **StandardScaler**; otherwise Price and Kilometers would dominate the distance. The
-   Decision Tree uses the unscaled data because its splits are scale-invariant.
+   Kilometers_Driven 0–520,000, Price 14,000–6,200,000. Distance-based methods (K-Means, AGNES, KNN) use
+   **StandardScaler** (fitted on the training data only for classification). The Decision Tree uses the
+   unscaled data because its splits are scale-invariant; KNN without scaling dropped from macro-F1 0.660
+   to 0.633, which confirms the need.
 
 **Split for classification:** stratified 80/20 → train 7,064 / test 1,767, `random_state = 42`, 5-fold CV
 for tuning.
@@ -120,7 +122,7 @@ for tuning.
 | Category | Main metric | Also reported | Justification |
 |---|---|---|---|
 | Frequent patterns | **Lift** (with support & confidence thresholds) | number of itemsets/rules, itemset size | support = how common, confidence = how reliable; lift is needed because near-constant items (`Fule=Gas`, 98 %) give high confidence but no information (lift ≈ 1) |
-| Clustering | **Silhouette** | Davies-Bouldin, Calinski-Harabasz, smallest cluster size, Adjusted Rand Index (default vs tuned, random restarts) | no labels → internal measures of cohesion and separation; cluster size guards against "clusters" of 1–2 outliers |
+| Clustering | **Silhouette** | Davies-Bouldin, Calinski-Harabasz, smallest cluster size, Adjusted Rand Index | no labels → internal measures of cohesion and separation; cluster size guards against "clusters" of 1–2 outliers |
 | Classification | **Macro-F1** | accuracy, macro precision/recall, one-vs-rest ROC-AUC, confusion matrix, train-vs-test gap | treats the three bands equally; confusion matrix shows *which* bands are mixed; the gap reveals overfitting |
 
 ---
@@ -164,43 +166,43 @@ Highest-lift rule overall: `Engine_Small + Budget ⇒ Manual + Year≤2009` (lif
 *Figures: item support bar chart, candidates/pruned/frequent per level, thresholds vs rules,
 support–confidence–lift scatter, per-band confidence bars, lift heat-map.*
 
-### 6.2 Clustering — K-Means (Amin Mohamed)
+### 6.2 Clustering — K-Means vs AGNES (Amin Mohamed)
 
 | Model | k | Silhouette ↑ | Davies-Bouldin ↓ | Calinski-Harabasz ↑ | Smallest cluster |
 |---|---|---|---|---|---|
-| K-Means default (k picked by hand) | 3 | 0.386 | 0.918 | 4,285 | 284 |
-| **K-Means tuned** (k by silhouette) | 4 | **0.401** | **0.846** | **4,369** | 255 |
+| **K-Means** (k by silhouette) | 4 | **0.401** | **0.846** | **4,369** | 255 |
+| AGNES, Ward (best usable) | 3 | 0.358 | 0.948 | 3,894 | 306 |
+| AGNES, Ward at same k | 4 | 0.347 | 0.893 | 3,796 | 306 |
 
-- **Choosing k:** silhouette peaks at k = 4 (0.359 at k = 2, 0.31 at k = 6); Davies-Bouldin is also lowest
-  there. From k = 7 on the smallest cluster falls below 2 % of the data, so those solutions were excluded.
-- **Default vs tuned:** the partitions agree largely (Adjusted Rand Index 0.73); moving to k = 4 mainly
-  separates a distinct large-engine segment.
-- **Initialisation:** with a single random start, k = 4 reaches silhouettes from 0.318 to 0.401 depending on
-  the seed (3 of 5 seeds land in a worse local optimum), so the final model uses `n_init = 10`.
-- **Segments:** old high-mileage budget cars (3,253; ≈ 2006, 197k km, median 154k EGP, 72 % Budget),
+- **Linkages:** single and average link score silhouettes of 0.82–0.83 but their smallest "cluster" is
+  **1–2 cars** (they only cut off outliers — the chaining effect); complete link isolates 25 cars. Only Ward
+  gives usable segments, so solutions with a cluster < 2 % of the data were excluded.
+- **Agreement:** Adjusted Rand Index 0.55 at the same k — both find the same main structure.
+- **K-Means segments:** old high-mileage budget cars (3,253; ≈ 2006, 197k km, median 154k EGP, 72 % Budget),
   recent mainstream cars (4,904; ≈ 2018, 75k km, median 415k), new luxury cars (419; ≈ 2020, 41k km,
   median 1.55M, 100 % Premium) and large-engine cars (255; 3.8 L, median 620k, 70 % Premium).
 
-*Figures: elbow/silhouette/Davies-Bouldin vs k, default vs tuned metric bars, PCA scatter (default vs tuned),
-price-band mix per cluster, boxplots per cluster.*
+*Figures: elbow/silhouette/Davies-Bouldin vs k, dendrograms (4 linkages), silhouette & smallest cluster by
+linkage, metric bars, PCA scatter, price-band mix per cluster, boxplots per cluster.*
 
-### 6.3 Classification — Decision Tree (Mazen Moatazbellah)
+### 6.3 Classification — Decision Tree vs KNN (Mazen Moatazbellah)
 
 | Model | Train acc | Test acc | Macro-precision | Macro-recall | **Macro-F1** | ROC-AUC |
 |---|---|---|---|---|---|---|
 | Decision Tree (default, entropy) | 0.999 | 0.868 | 0.869 | 0.867 | 0.868 | 0.901 |
 | **Decision Tree (tuned: Gini, no depth limit)** | 0.999 | **0.880** | 0.880 | 0.879 | **0.880** | **0.910** |
+| KNN (default, k = 5, Euclidean) | 0.792 | 0.658 | 0.670 | 0.658 | 0.660 | 0.822 |
+| KNN (tuned: k = 51, Manhattan, distance) | 0.999 | 0.759 | 0.767 | 0.758 | 0.761 | 0.906 |
 
-- 5-fold CV macro-F1: default **0.865 ± 0.011**, tuned **0.872 ± 0.012** — the gain is small but consistent.
-- Depth experiment: limiting the depth hurts (test F1 0.66 at depth 2 → 0.87 with no limit), because many
-  listings are near-duplicates.
-- Per band (tuned F1): Budget 0.93, Premium 0.89, **Mid 0.82** (default: 0.92 / 0.88 / 0.81). The tuned tree
-  confuses Budget with Premium only 4 times in 1,767 cars.
-- Most important attributes: Transmission (root split), Year, Kilometers_Driven, Engine_CC, then brands.
-- Both trees have 895 leaves and predict the test set in ≈ 6–7 ms.
+- 5-fold CV macro-F1: Decision Tree **0.872 ± 0.012**, KNN **0.764 ± 0.005**.
+- Per band (tree F1): Budget 0.93, Premium 0.89, **Mid 0.82** (KNN: 0.82 / 0.79 / 0.67). The tree confuses
+  Budget with Premium only 4 times in 1,767 cars, KNN 28 times.
+- Tree's most important attributes: Transmission (root split), Year, Kilometers_Driven, Engine_CC, then brands.
+- Tuning mattered far more for KNN (+10 F1 points: Manhattan distance and large k) than for the tree (+1.2).
+- Prediction time for the test set: tree ≈ 6 ms, KNN ≈ 178 ms.
 
-*Figures: depth vs performance, top of the tree, feature importance, default vs tuned metric bars, confusion
-matrices, one-vs-rest ROC curves, CV box-plot.*
+*Figures: depth vs performance, top of the tree, feature importance, k vs CV-F1 per distance/weighting,
+metric bars, confusion matrices, one-vs-rest ROC curves, CV box-plot.*
 
 ---
 
@@ -208,16 +210,16 @@ matrices, one-vs-rest ROC curves, CV box-plot.*
 
 **Which algorithm suits the data — and why**
 
-- **Clustering → K-Means is suitable.** Tuning k improved all three internal metrics over the default
-  trial, and the four segments are interpretable and match the price bands without using them. Its
-  dependence on the initial centres is real (silhouette 0.32–0.40 across seeds) but solved with `n_init = 10`.
-- **Classification → the Decision Tree is suitable.** Macro-F1 0.880, stable across folds, fast and
-  readable; tuning gave a small, consistent gain (+1.2 F1 points) over the default tree.
+- **Clustering → K-Means.** Best on all three internal metrics and gives four interpretable market segments.
+  AGNES confirmed the structure (ARI 0.55) and the dendrograms were useful for exploration, but the classic
+  linkages from the lab mostly isolate outliers, Ward is weaker than K-Means, and AGNES costs O(n²) memory.
+- **Classification → Decision Tree.** 12 macro-F1 points above KNN, stable across folds, fast and readable.
+  KNN is hurt by the 212-dimensional one-hot space and needs heavy tuning.
 - **Frequent patterns → Apriori with lift.** Clear, actionable rules for Budget and Premium; the method
   showed that confidence alone is misleading when one item is almost always present.
 
 **Consistent finding across the three categories:** the **Mid price band is the hardest to characterise** —
-only 3 association rules, the lowest classification F1 for both trees, and the mainstream cluster mixes Mid
+only 3 association rules, the lowest classification F1 for both models, and the mainstream cluster mixes Mid
 and Premium cars. Mid cars sit between two thresholds, so small price differences move them across a band.
 
 **Failures and their meaning**
@@ -239,9 +241,8 @@ The used-car market in this data is driven mainly by **age, mileage, transmissio
 three analyses agree: old, manual, small-engine cars form a clear budget segment (rules with up to 99 %
 confidence; 72 %-Budget cluster; Budget F1 0.93), new low-mileage automatics and SUVs form the premium end
 (rules ≈ 77 %; a 100 %-Premium luxury cluster), and the middle of the market is the least distinct.
-Each member's algorithm proved suitable for its task: **K-Means** (tuned k = 4) for segmentation, the
-**Decision Tree** (tuned, macro-F1 0.880) for predicting the price band, and **Apriori evaluated by lift** for
-describing attribute combinations.
+The most suitable algorithms are **K-Means** for segmentation, the **Decision Tree** for predicting the price
+band (macro-F1 0.880), and **Apriori evaluated by lift** for describing attribute combinations.
 
 ---
 
