@@ -1,3 +1,7 @@
 trial,algorithm,params,result,note
-1,Decision Tree,"default (entropy, no depth limit)","train acc=0.999, test acc=0.868, F1=0.868",
-2,Decision Tree,"GridSearch {'criterion': 'gini', 'max_depth': None, 'min_samples_leaf': 1}","CV F1=0.872, test acc=0.880, F1=0.880",
+1,Decision Tree,"default (entropy, no depth limit)","train acc=0.998, test acc=0.835, F1=0.834",
+2,Decision Tree,"GridSearch {'criterion': 'gini', 'max_depth': 16, 'min_samples_leaf': 1}","CV F1=0.838, test acc=0.842, F1=0.843",
+3,KNN,"default (k=5, uniform, euclidean)","train acc=0.840, test acc=0.758, F1=0.758",
+4,KNN,k=5 on unscaled data,"test acc=0.655, F1=0.655",shows the effect of normalisation
+5,KNN,k=1..71 x euclidean/manhattan x uniform/distance (10k tuning sample),see chart,
+6,KNN,"GridSearch {'metric': 'manhattan', 'n_neighbors': 21, 'weights': 'distance'}","CV F1=0.737, test acc=0.781, F1=0.780",

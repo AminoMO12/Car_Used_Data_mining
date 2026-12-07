@@ -1,33 +1,35 @@
 # Car Used — Phase 2 (Data Mining)
 
-Data-mining phase of the used-car project. Phase 1 (Data Warehousing, SSIS star schema) feeds a single
-dataset CSV that every algorithm here shares.
+Data-mining phase of the used-car project. Phase 1 (Data Warehousing) integrated two sources — `Cars.csv`
+(Belarus, USD) and `Egypt-Used-Car-Price.csv` (Egypt, EGP) — with an SSIS package into the
+`UsedCarWarehouseDB` star schema (`FactCarListing` + `DimSource`, `DimVehicle`, `DimLocation`). The joined star
+schema was exported to `Data/carswarehouse.csv`, and every Phase 2 algorithm mines that file.
 
 ## Structure
 
 ```
 Car_Used_Data_mining/
 ├── Data/
-│   └── used_cars.csv            # Egyptian used-car listings exported from the Phase 1 warehouse (8,831 rows)
+│   └── carswarehouse.csv        # Phase 1 star schema (fact + 3 dimensions) exported from UsedCarWarehouseDB (47,362 rows)
 ├── DataMining/
 │   ├── preprocessing.py         # SHARED: clean, derive PriceBand, encode, scale, split, FPM transactions
 │   ├── evaluation.py            # SHARED: identical metrics for everyone (classification / clustering / FPM)
 │   ├── requirements.txt
 │   ├── Pola_DM.ipynb            # Frequent Pattern Mining: Apriori (hand-written, checked with mlxtend)
-│   ├── Amin_DM.ipynb            # Clustering: K-Means
-│   ├── Mazen_DM.ipynb           # Classification: Decision Tree
+│   ├── Amin_DM.ipynb            # Clustering: K-Means vs AGNES (agglomerative)
+│   ├── Mazen_DM.ipynb           # Classification: Decision Tree vs KNN
 │   └── *_trials.csv             # trial log written by each notebook
 ├── Phase2_Report.md             # group report (results from the executed notebooks)
 └── README.md
 ```
 
-Each member implements **one algorithm** (one category), taught in the labs:
+Each member owns **one category**, using the algorithms taught in the labs:
 
-| Member | Category | Algorithm |
+| Member | Category | Algorithms |
 |---|---|---|
 | Pola Emad | Frequent Pattern Mining | Apriori |
-| Amin Mohamed | Clustering | K-Means |
-| Mazen Moatazbellah | Classification | Decision Tree |
+| Amin Mohamed | Clustering | K-Means vs AGNES |
+| Mazen Moatazbellah | Classification | Decision Tree vs KNN |
 
 The notebooks are saved **with outputs** (already executed).
 
@@ -62,7 +64,7 @@ That is why:
 ## What's shared vs individual
 
 - **Shared, do not edit alone:** `preprocessing.py`, `evaluation.py`. Agree on the `SETTINGS` block in
-  `preprocessing.py` as a group. The target is `PriceBand` (3-class, derived from `Price`); raw `Price` is
+  `preprocessing.py` as a group. The target is `PriceBand` (3-class: the price tertile inside each market, because the two sources use different currencies); raw `Price` is
   dropped from the classification features to avoid leakage.
 - **Individual:** your own `*_DM.ipynb` and the `*_trials.csv` it writes.
 
