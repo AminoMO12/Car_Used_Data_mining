@@ -10,6 +10,7 @@ Car_Used_Data_mining/
 ├── Data/
 │   ├── raw/                     # the two Phase 1 source files: cars.csv (Belarus, USD) + Egypt-Used-Car-Price.csv (EGP)
 │   ├── build_dataset.py         # maps both sources to one structure -> used_cars.csv
+│   ├── carswarehouse.csv        # export of FactCarListing + dimensions from the Phase 1 SQL Server warehouse (reference; same 47,362 listings)
 │   └── used_cars.csv            # all 47,362 listings of the Phase 1 warehouse (38,531 Belarus + 8,831 Egypt)
 ├── DataMining/
 │   ├── preprocessing.py         # SHARED: clean, derive PriceBand, encode, scale, split, FPM transactions
@@ -19,6 +20,7 @@ Car_Used_Data_mining/
 │   ├── Amin_DM.ipynb            # Clustering: K-Means vs AGNES (agglomerative)
 │   ├── Mazen_DM.ipynb           # Classification: Decision Tree vs KNN
 │   └── *_trials.csv             # trial log written by each notebook
+├── figures/                     # every plot of the three notebooks as PNG, for the Word/PDF report
 ├── Phase2_Report.md             # group report (results from the executed notebooks)
 └── README.md
 ```
