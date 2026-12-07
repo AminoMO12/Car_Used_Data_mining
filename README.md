@@ -8,7 +8,9 @@ dataset CSV that every algorithm here shares.
 ```
 Car_Used_Data_mining/
 ├── Data/
-│   └── used_cars.csv            # Egyptian used-car listings exported from the Phase 1 warehouse (8,831 rows)
+│   ├── raw/                     # the two Phase 1 source files: cars.csv (Belarus, USD) + Egypt-Used-Car-Price.csv (EGP)
+│   ├── build_dataset.py         # maps both sources to one structure -> used_cars.csv
+│   └── used_cars.csv            # all 47,362 listings of the Phase 1 warehouse (38,531 Belarus + 8,831 Egypt)
 ├── DataMining/
 │   ├── preprocessing.py         # SHARED: clean, derive PriceBand, encode, scale, split, FPM transactions
 │   ├── evaluation.py            # SHARED: identical metrics for everyone (classification / clustering / FPM)
@@ -29,7 +31,10 @@ Each member owns **one category**, using the algorithms taught in the labs:
 | Amin Mohamed | Clustering | K-Means vs AGNES |
 | Mazen Moatazbellah | Classification | Decision Tree vs KNN |
 
-The notebooks are saved **with outputs** (already executed).
+All algorithms use the **47,362 warehouse listings** (47,185 after removing 177 duplicate listings).
+Prices are in USD (Belarus) and EGP (Egypt), so the price level is measured **inside each country**
+(`PriceBand` = cheapest / middle / most expensive third of that country). The notebooks are saved **with
+outputs** (already executed). Approximate Run All times: Pola ≈ 30 s, Amin ≈ 5 min, Mazen ≈ 8 min.
 
 ## Tools used
 
@@ -78,6 +83,12 @@ These older, widely used versions are allowed. **Do not upgrade them.**
    .venv\Scripts\python.exe -m pip install -r DataMining\requirements.txt
    ```
 
+   *(Optional)* rebuild the dataset from the two source files:
+
+   ```powershell
+   .venv\Scripts\python.exe Data\build_dataset.py
+   ```
+
 4. Check that everything works — this prints the four pre-processing checks:
 
    ```powershell
@@ -102,8 +113,8 @@ These older, widely used versions are allowed. **Do not upgrade them.**
 ## What's shared vs individual
 
 - **Shared, do not edit alone:** `preprocessing.py`, `evaluation.py`. Agree on the `SETTINGS` block in
-  `preprocessing.py` as a group. The target is `PriceBand` (3-class, derived from `Price`); raw `Price` is
-  dropped from the classification features to avoid leakage.
+  `preprocessing.py` as a group. The target is `PriceBand` (3-class: price tertiles inside each country);
+  `Price` and `PricePct` are dropped from the classification features to avoid leakage.
 - **Individual:** your own `*_DM.ipynb` and the `*_trials.csv` it writes.
 
 ## Hand-in checklist (per member)

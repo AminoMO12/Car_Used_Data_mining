@@ -1,7 +1,7 @@
 trial,algorithm,params,result,note
-1,Apriori,"min_support=0.05, min_conf=0.6","1057 itemsets, 4496 rules, 0.06s",
+1,Apriori,"min_support=0.05, min_conf=0.6","1243 itemsets, 3480 rules, 1.08s",
 2,Apriori check,own vs mlxtend,"identical=True, max diff=0.0",
-3,Apriori,"min_support=0.03, min_conf=0.6","1933 itemsets, 8112 rules",
-4,Apriori,"min_support=0.1, min_conf=0.6","439 itemsets, 1695 rules",
-5,Apriori,"min_support=0.2, min_conf=0.6","125 itemsets, 364 rules",
-6,Apriori,drop rules mentioning Fule=Gas,1358 of 4496 rules kept,
+3,Apriori,"min_support=0.03, min_conf=0.6","2706 itemsets, 8231 rules",
+4,Apriori,"min_support=0.1, min_conf=0.6","374 itemsets, 898 rules",
+5,Apriori,"min_support=0.2, min_conf=0.6","82 itemsets, 116 rules",
+6,Apriori,keep rules with lift > 1.05,3165 of 3480 rules kept,
