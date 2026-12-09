@@ -1,7 +1,7 @@
 trial,algorithm,params,result,note
-1,Decision Tree,"default (entropy, no depth limit)","train acc=1.000, test acc=0.832, F1=0.832",
-2,Decision Tree,"GridSearch {'criterion': 'gini', 'max_depth': 16, 'min_samples_leaf': 1}","CV F1=0.840, test acc=0.841, F1=0.842",
-3,KNN,"default (k=5, uniform, euclidean)","train acc=0.798, test acc=0.684, F1=0.685",
-4,KNN,k=5 on unscaled data,"test acc=0.650, F1=0.650",shows the effect of normalisation
+1,Decision Tree,"default (entropy, no depth limit)","train acc=0.999, test acc=0.835, F1=0.835",
+2,Decision Tree,"GridSearch {'criterion': 'gini', 'max_depth': 16, 'min_samples_leaf': 1}","CV F1=0.837, test acc=0.849, F1=0.850",
+3,KNN,"default (k=5, uniform, euclidean)","train acc=0.798, test acc=0.691, F1=0.692",
+4,KNN,k=5 on unscaled data,"test acc=0.662, F1=0.663",shows the effect of normalisation
 5,KNN,"k=[1, 5, 11, 21, 31, 51, 71, 101] x euclidean/manhattan x uniform/distance (5-fold CV)",see chart,
-6,KNN,"tuned {'n_neighbors': 71, 'weights': 'distance', 'metric': 'manhattan'}","CV F1=0.740, test acc=0.740, F1=0.739",
+6,KNN,"tuned {'n_neighbors': 51, 'weights': 'distance', 'metric': 'manhattan'}","CV F1=0.738, test acc=0.752, F1=0.752",

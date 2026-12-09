@@ -1,14 +1,17 @@
 """
-Build Data/used_cars.csv: the harmonized listing table of the Phase 1 warehouse
-(the same 47,362 listings as UsedCarSourceDB.dbo.AllCarListings / FactCarListing).
+Build Data/used_cars.csv from the Phase 1 data warehouse.
 
-Sources (Data/raw/):
-  - cars.csv                  38,531 listings, Belarus, price in USD (2019)
-  - Egypt-Used-Car-Price.csv   8,831 listings, Egypt,   price in EGP (2023)
+Input: Data/carswarehouse.csv = the export of the warehouse fact table
+FactCarListing joined with its dimensions (DimVehicle, DimLocation, DimSource,
+DimCurrency): 47,362 listings
+  - SourceName = Cars.csv                  38,531 listings, Belarus, USD (2019)
+  - SourceName = Egypt-Used-Car-Price.csv   8,831 listings, Egypt,   EGP (2023)
 
-Both files are mapped to one common structure (same column names, same value
-spelling). Nothing is removed here: every source listing is kept, exactly like
-the warehouse. Cleaning (duplicates, missing values) happens in preprocessing.py.
+The warehouse keeps the source spelling of each value (e.g. "automatic" vs
+"Automatic", Russian region names, "Gas" = petrol in Egypt but LPG in Belarus),
+so this script maps both sources to one common structure (same column names,
+same value spelling) for data mining. Nothing is removed here: every warehouse
+listing is kept. Cleaning (duplicates, missing values) happens in preprocessing.py.
 
 Run:  .venv\\Scripts\\python.exe Data\\build_dataset.py
 """
@@ -17,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-RAW = HERE / "raw"
+WAREHOUSE = HERE / "carswarehouse.csv"
 OUT = HERE / "used_cars.csv"
 
 COLUMNS = ["ListingID", "Country", "Brand", "Model", "Body", "Transmission", "Year", "Fuel",
@@ -26,8 +29,9 @@ COLUMNS = ["ListingID", "Country", "Brand", "Model", "Body", "Transmission", "Ye
 # ---------------------------------------------------------------------------
 # value maps (lower-case source value -> common value)
 # ---------------------------------------------------------------------------
-BRAND = {"mercedes-benz": "Mercedes", "citroën": "Citroen", "ssang yong": "SsangYong",
-         "ssangyong": "SsangYong", "ваз": "Lada", "газ": "GAZ", "заз": "ZAZ",
+BRAND = {"mercedes-benz": "Mercedes", "citroën": "Citroen",
+         "citroã«n": "Citroen",          # "Citroën" stored with a broken encoding in the warehouse
+         "ssang yong": "SsangYong", "ssangyong": "SsangYong", "ваз": "Lada", "газ": "GAZ", "заз": "ZAZ",
          "москвич": "Moskvich", "уаз": "UAZ"}
 
 BODY = {"sedan": "Sedan", "limousine": "Sedan",
@@ -64,52 +68,56 @@ REGION = {"Минская обл.": "Minsk Region", "Гомельская обл
 
 
 def _map(series, mapping, keep_unknown=True):
-    low = series.astype(str).str.strip().str.lower()
+    low = series.astype(str).str.strip().str.lower().str.replace("_", " ")  # "Pick_up" -> "pick up"
     out = low.map(mapping)
     return out.fillna(series.astype(str).str.strip()) if keep_unknown else out
 
 
-def load_egypt() -> pd.DataFrame:
-    e = pd.read_csv(RAW / "Egypt-Used-Car-Price.csv", index_col=0)
+def load_warehouse() -> pd.DataFrame:
+    return pd.read_csv(WAREHOUSE, encoding="utf-8-sig", na_values=["NULL"], low_memory=False)
+
+
+def load_egypt(w: pd.DataFrame) -> pd.DataFrame:
+    e = w[w["SourceName"] == "Egypt-Used-Car-Price.csv"]
     return pd.DataFrame({
-        "ListingID": "EG-" + e.index.astype(str),
+        "ListingID": "EG-" + e["FactListingKey"].astype(int).astype(str),   # warehouse key
         "Country": "Egypt",
-        "Brand": _map(e["Brand"], BRAND),
-        "Model": e["Model"].astype(str).str.strip(),
-        "Body": _map(e["Body"], BODY),
+        "Brand": _map(e["MakeName"], BRAND),
+        "Model": e["ModelName"].astype(str).str.strip(),
+        "Body": _map(e["BodyType"], BODY),
         "Transmission": _map(e["Transmission"], TRANSMISSION),
-        "Year": e["Year"],
-        "Fuel": _map(e["Fule"], FUEL),
-        "Engine_CC": e["Engine_CC"],
-        "Kilometers_Driven": e["Kilometers_Driven"],
+        "Year": e["ModelYear"].astype(int),
+        "Fuel": _map(e["FuelType"], FUEL),
+        "Engine_CC": e["EngineCapacityCC"],
+        "Kilometers_Driven": e["OdometerValue"].astype(int),
         "Color": _map(e["Color"], COLOR),
-        "Location": e["City"].astype(str).str.strip(),
-        "Price": e["Price"].astype(float),
-        "Currency": "EGP"})
+        "Location": e["CityName"].astype(str).str.strip(),
+        "Price": e["PriceAmount"].astype(float),
+        "Currency": e["CurrencyCode"]})
 
 
-def load_belarus() -> pd.DataFrame:
-    c = pd.read_csv(RAW / "cars.csv")
-    fuel = _map(c["engine_fuel"], {**FUEL, **BELARUS_FUEL})
+def load_belarus(w: pd.DataFrame) -> pd.DataFrame:
+    c = w[w["SourceName"] == "Cars.csv"]
     return pd.DataFrame({
-        "ListingID": "BY-" + c.index.astype(str),
+        "ListingID": "BY-" + c["FactListingKey"].astype(int).astype(str),   # warehouse key
         "Country": "Belarus",
-        "Brand": _map(c["manufacturer_name"], BRAND),
-        "Model": c["model_name"].astype(str).str.strip(),
-        "Body": _map(c["body_type"], BODY),
-        "Transmission": _map(c["transmission"], TRANSMISSION),
-        "Year": c["year_produced"],
-        "Fuel": fuel,
-        "Engine_CC": (c["engine_capacity"] * 1000).round(),   # litres -> cc (NaN stays NaN)
-        "Kilometers_Driven": c["odometer_value"],
-        "Color": _map(c["color"], COLOR),
-        "Location": c["location_region"].map(REGION).fillna(c["location_region"]),
-        "Price": c["price_usd"].astype(float),
-        "Currency": "USD"})
+        "Brand": _map(c["MakeName"], BRAND),
+        "Model": c["ModelName"].astype(str).str.strip(),
+        "Body": _map(c["BodyType"], BODY),
+        "Transmission": _map(c["Transmission"], TRANSMISSION),
+        "Year": c["ModelYear"].astype(int),
+        "Fuel": _map(c["FuelType"], {**FUEL, **BELARUS_FUEL}),
+        "Engine_CC": c["EngineCapacityCC"],                    # already cc in the warehouse
+        "Kilometers_Driven": c["OdometerValue"].astype(int),
+        "Color": _map(c["Color"], COLOR),
+        "Location": c["RegionName"].map(REGION).fillna(c["RegionName"]),
+        "Price": c["PriceAmount"].astype(float),
+        "Currency": c["CurrencyCode"]})
 
 
 def build() -> pd.DataFrame:
-    df = pd.concat([load_belarus(), load_egypt()], ignore_index=True)[COLUMNS]
+    w = load_warehouse().sort_values("FactListingKey")      # warehouse order (key 1..47,362)
+    df = pd.concat([load_belarus(w), load_egypt(w)], ignore_index=True)[COLUMNS]
     # keep brand spelling consistent across sources (e.g. "BMW" vs "bmw")
     canon = df.groupby(df["Brand"].str.lower())["Brand"].agg(lambda s: s.value_counts().index[0])
     df["Brand"] = df["Brand"].str.lower().map(canon)

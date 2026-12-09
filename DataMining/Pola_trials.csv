@@ -1,5 +1,5 @@
 trial,algorithm,params,result,note
-1,Apriori,"min_support=0.05, min_conf=0.6","1243 itemsets, 3480 rules, 1.08s",
+1,Apriori,"min_support=0.05, min_conf=0.6","1243 itemsets, 3480 rules, 0.11s",
 2,Apriori check,own vs mlxtend,"identical=True, max diff=0.0",
 3,Apriori,"min_support=0.03, min_conf=0.6","2706 itemsets, 8231 rules",
 4,Apriori,"min_support=0.1, min_conf=0.6","374 itemsets, 898 rules",

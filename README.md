@@ -8,10 +8,10 @@ dataset CSV that every algorithm here shares.
 ```
 Car_Used_Data_mining/
 ├── Data/
-│   ├── raw/                     # the two Phase 1 source files: cars.csv (Belarus, USD) + Egypt-Used-Car-Price.csv (EGP)
-│   ├── build_dataset.py         # maps both sources to one structure -> used_cars.csv
-│   ├── carswarehouse.csv        # export of FactCarListing + dimensions from the Phase 1 SQL Server warehouse (reference; same 47,362 listings)
-│   └── used_cars.csv            # all 47,362 listings of the Phase 1 warehouse (38,531 Belarus + 8,831 Egypt)
+│   ├── raw/                     # the two original source files loaded by Phase 1 (cars.csv, Egypt-Used-Car-Price.csv), for reference
+│   ├── carswarehouse.csv        # export of FactCarListing + dimensions from the Phase 1 SQL Server warehouse = INPUT of Phase 2
+│   ├── build_dataset.py         # carswarehouse.csv -> used_cars.csv (aligns the values of both sources)
+│   └── used_cars.csv            # all 47,362 warehouse listings in one flat table (38,531 Belarus + 8,831 Egypt)
 ├── DataMining/
 │   ├── preprocessing.py         # SHARED: clean, derive PriceBand, encode, scale, split, FPM transactions
 │   ├── evaluation.py            # SHARED: identical metrics for everyone (classification / clustering / FPM)
@@ -36,7 +36,7 @@ Each member owns **one category**, using the algorithms taught in the labs:
 All algorithms use the **47,362 warehouse listings** (47,185 after removing 177 duplicate listings).
 Prices are in USD (Belarus) and EGP (Egypt), so the price level is measured **inside each country**
 (`PriceBand` = cheapest / middle / most expensive third of that country). The notebooks are saved **with
-outputs** (already executed). Approximate Run All times: Pola ≈ 30 s, Amin ≈ 5 min, Mazen ≈ 8 min.
+outputs** (already executed). Approximate Run All times (depends on the machine): Pola ≈ 30 s, Amin ≈ 2–5 min, Mazen ≈ 2–8 min.
 
 ## Tools used
 
@@ -85,7 +85,7 @@ These older, widely used versions are allowed. **Do not upgrade them.**
    .venv\Scripts\python.exe -m pip install -r DataMining\requirements.txt
    ```
 
-   *(Optional)* rebuild the dataset from the two source files:
+   *(Optional)* rebuild `used_cars.csv` from the warehouse export:
 
    ```powershell
    .venv\Scripts\python.exe Data\build_dataset.py

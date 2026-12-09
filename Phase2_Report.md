@@ -49,10 +49,12 @@ The dataset build (`Data/build_dataset.py`), the pre-processing (`preprocessing.
 
 ## 2. Dataset
 
-`Data/build_dataset.py` maps the two source files of Phase 1 to one common structure — the same harmonized
-listing table that was loaded into the warehouse:
+Phase 2 mines the **Phase 1 data warehouse**. `Data/carswarehouse.csv` is the export of the fact table
+`FactCarListing` joined with its dimensions (vehicle, location, source, currency): 47,362 listings from the
+two source files loaded by the SSIS ETL. `Data/build_dataset.py` reads this export and turns it into one flat,
+mining-ready table, `Data/used_cars.csv` (one row per warehouse listing, `ListingID` = warehouse key):
 
-| Source | Listings | Country | Price currency | Years |
+| Source (`SourceName` in the warehouse) | Listings | Country | Price currency | Years |
 |---|---|---|---|---|
 | `cars.csv` | 38,531 | Belarus (6 regions) | USD | 1942–2019 |
 | `Egypt-Used-Car-Price.csv` | 8,831 | Egypt (98 cities) | EGP | 1964–2023 |
@@ -61,7 +63,9 @@ listing table that was loaded into the warehouse:
 **Common columns:** `ListingID, Country, Brand, Model, Body, Transmission, Year, Fuel, Engine_CC,
 Kilometers_Driven, Color, Location, Price, Currency`.
 
-**Harmonization:** column names unified; values aligned (e.g. `mechanical` → Manual, `4X4`/`suv` → SUV,
+**Harmonization:** the warehouse keeps the spelling of each source (e.g. `automatic` vs `Automatic`, Russian
+region names, `Gas` meaning petrol in Egypt but LPG in Belarus, a broken `CitroÃ«n` encoding), so the build
+step aligns the values; columns that exist for only one source (photos, warranty, features …) are left out: (e.g. `mechanical` → Manual, `4X4`/`suv` → SUV,
 `universal` → Wagon, `gasoline`/Egyptian `Gas` → Petrol, colour shades → 13 base colours, Cyrillic brand and
 region names → English, engine litres → cc). The result has 88 brands and **104 locations — the same 104
 members as DimLocation in the Phase 1 warehouse**, which confirms the mapping matches Phase 1.
@@ -74,8 +78,8 @@ members as DimLocation in the Phase 1 warehouse**, which confirms the mapping ma
 flowchart TD
     A["Source CSVs<br/>cars.csv (38,531, USD) + Egypt-Used-Car-Price.csv (8,831, EGP)"] --> B["SSIS ETL"]
     B --> C["Data Warehouse — star schema (Phase 1), 47,362 listings"]
-    A --> D["Data/build_dataset.py<br/>same harmonized listing table"]
-    C -.same 47,362 listings.- D
+    C --> X["Data/carswarehouse.csv<br/>FactCarListing + dimensions export"]
+    X --> D["Data/build_dataset.py<br/>align values · keep the common columns"]
     D --> E["Data/used_cars.csv — 47,362 rows"]
     E --> F["preprocessing.py<br/>duplicates · missing values · PriceBand per country · encode · scale"]
     F --> G["Pola — Frequent Pattern Mining<br/>47,185 transactions → Apriori"]
@@ -121,7 +125,7 @@ Output of `python DataMining/preprocessing.py`:
 4. **Normalization:** Year 1942–2023, Engine_CC 200–8,000, Kilometers_Driven 0–1,000,000 — very different
    ranges, so distance-based methods (K-Means, AGNES, KNN) use **StandardScaler** (fitted on the training data
    only for classification). The Decision Tree uses unscaled data (splits are scale-invariant); KNN without
-   scaling dropped from macro-F1 0.685 to 0.650, which confirms the need.
+   scaling dropped from macro-F1 0.692 to 0.663, which confirms the need.
 
 **Split for classification:** stratified 80/20 → **train 37,748 / test 9,437**, `random_state = 42`,
 5-fold CV for tuning.
@@ -158,7 +162,7 @@ faster).
 
 **Implementation.** Apriori was written step by step as in Lab 5 (L₁ → join → prune → count → Lₖ, then rule
 generation). It reproduces the lab's worked example exactly and returns the **same 1,243 itemsets with
-identical supports** as `mlxtend` (≈ 1 s vs ≈ 5 s on 47,185 transactions).
+identical supports** as `mlxtend`, and runs faster than it on the 47,185 transactions (≈ 0.1 s vs ≈ 1 s).
 
 **Effect of the thresholds** (rules at min confidence 0.6):
 
@@ -195,19 +199,19 @@ support–confidence–lift scatter, per-band confidence bars, lift heat-map.*
 
 | Model (scored on all 47,185 cars) | k | Silhouette ↑ | Davies-Bouldin ↓ | Calinski-Harabasz ↑ | Smallest cluster |
 |---|---|---|---|---|---|
-| **K-Means** | 3 | **0.390** | 0.932 | **27,905** | 5,845 |
-| AGNES, Ward (built on 10,000, extended to all) | 3 | 0.387 | **0.927** | 27,403 | 5,117 |
+| **K-Means** | 3 | 0.390 | 0.932 | **27,905** | 5,856 |
+| AGNES, Ward (built on 10,000, extended to all) | 3 | **0.392** | **0.911** | 27,672 | 4,799 |
 
-- **k:** silhouette peaks at k = 3 (0.390) and falls quickly after; Davies-Bouldin is also lowest at k = 3.
-- **Linkages (sample):** single and average link reach silhouettes of 0.64–0.74 but their smallest cluster is
-  **1 car** (k = 3 single link: 9,998 + 1 + 1 — the chaining effect); complete link isolates 15–52 cars. Only
+- **k:** silhouette peaks at k = 3 (0.389 estimated, 0.390 exact) and falls quickly after; Davies-Bouldin is also lowest at k = 3.
+- **Linkages (sample):** single and average link reach silhouettes of 0.51–0.67 but their smallest cluster is
+  **1 car** (k = 3 single link: 9,998 + 1 + 1 — the chaining effect); complete link isolates 21–29 cars. Only
   Ward gives usable segments.
-- **Extension:** 90.9 % of the sample cars keep their tree cluster after assigning all cars to the nearest
+- **Extension:** 94.0 % of the sample cars keep their tree cluster after assigning all cars to the nearest
   Ward centre.
-- **Agreement:** Adjusted Rand Index **0.83** — both methods find the same structure.
-- **Segments (K-Means):** old high-mileage cheap cars (22,220; ≈ 1998, 302k km, 65 % Budget), newer mainstream
-  cars (19,120; ≈ 2013, 129k km, 59 % Premium / 35 % Mid, 34 % Egyptian) and large-engine cars (5,845;
-  3.3 L, 82 % automatic, 42 % SUV, 72 % Premium).
+- **Agreement:** Adjusted Rand Index **0.89** — both methods find the same structure.
+- **Segments (K-Means):** old high-mileage cheap cars (22,171; ≈ 1998, 302k km, 65 % Budget), newer mainstream
+  cars (19,158; ≈ 2013, 130k km, 59 % Premium / 35 % Mid, 34 % Egyptian) and large-engine cars (5,856;
+  3.3 L, 82 % automatic, 42 % SUV, 71 % Premium).
 
 *Figures: elbow/silhouette/Davies-Bouldin vs k, dendrograms (4 linkages), silhouette & smallest cluster by
 linkage, metric bars, PCA scatter, price-band mix per cluster, boxplots per cluster.*
@@ -216,19 +220,19 @@ linkage, metric bars, PCA scatter, price-band mix per cluster, boxplots per clus
 
 | Model | Train acc | Test acc | Macro-precision | Macro-recall | **Macro-F1** | ROC-AUC |
 |---|---|---|---|---|---|---|
-| Decision Tree (default, entropy, no limit) | 1.000 | 0.832 | 0.833 | 0.832 | 0.832 | 0.874 |
-| **Decision Tree (tuned: Gini, max_depth 16)** | 0.923 | **0.841** | 0.844 | 0.841 | **0.842** | **0.905** |
-| KNN (default, k = 5, Euclidean) | 0.798 | 0.684 | 0.688 | 0.684 | 0.685 | 0.848 |
-| KNN (tuned: k = 71, Manhattan, distance) | – | 0.740 | 0.739 | 0.740 | 0.740 | 0.896 |
+| Decision Tree (default, entropy, no limit) | 0.999 | 0.835 | 0.835 | 0.835 | 0.835 | 0.876 |
+| **Decision Tree (tuned: Gini, max_depth 16)** | 0.922 | **0.849** | 0.851 | 0.849 | **0.850** | **0.914** |
+| KNN (default, k = 5, Euclidean) | 0.798 | 0.691 | 0.695 | 0.691 | 0.692 | 0.853 |
+| KNN (tuned: k = 51, Manhattan, distance) | – | 0.752 | 0.751 | 0.752 | 0.752 | 0.901 |
 
-- 5-fold CV macro-F1: Decision Tree **0.840 ± 0.005**, KNN **0.740 ± 0.008**.
-- Tuning: the tree's depth limit halved the train/test gap (17 → 8 points) and improved test F1; KNN gained
-  5.5 points from Manhattan distance, distance weighting and a large k.
-- Per band (tree F1): Budget 0.88, Premium 0.87, **Mid 0.77** (KNN: 0.79 / 0.79 / 0.63). Budget ↔ Premium
-  confusions: tree 26, KNN 186 (of 9,437).
-- Per country: tree macro-F1 0.842 for both Egypt and Belarus; KNN 0.690 (Egypt) vs 0.751 (Belarus).
-- Tree's root split: **Year ≤ 2000**; importance: Year 47 %, Engine_CC 14 %, Country 7 %, Kilometers 5 %.
-- Prediction time for the 9,437 test cars: tree 0.01 s, KNN ≈ 31 s.
+- 5-fold CV macro-F1: Decision Tree **0.837 ± 0.001**, KNN **0.738 ± 0.008**.
+- Tuning: the tree's depth limit more than halved the train/test gap (16 → 7 points) and improved test F1; KNN gained
+  6 points from Manhattan distance, distance weighting and a large k.
+- Per band (tree F1): Budget 0.89, Premium 0.88, **Mid 0.78** (KNN: 0.79 / 0.81 / 0.66). Budget ↔ Premium
+  confusions: tree 22, KNN 187 (of 9,437).
+- Per country: tree macro-F1 0.842 (Egypt) and 0.852 (Belarus); KNN 0.690 (Egypt) vs 0.766 (Belarus).
+- Tree's root split: **Year ≤ 2000**; importance: Year 47 %, Engine_CC 14 %, Country 7 %, Kilometers 5.5 %.
+- Prediction time for the 9,437 test cars: tree 0.02 s, KNN ≈ 4 s.
 
 *Figures: depth vs performance, top of the tree, feature importance, k vs CV-F1 per distance/weighting,
 metric bars, confusion matrices, one-vs-rest ROC curves, CV box-plot.*
@@ -239,12 +243,12 @@ metric bars, confusion matrices, one-vs-rest ROC curves, CV box-plot.*
 
 **Which algorithm suits the data — and why**
 
-- **Clustering → K-Means.** Practically tied with AGNES-Ward on quality (silhouette 0.390 vs 0.387, ARI
-  0.83), but it clusters all 47,185 cars directly in about a second, while AGNES needs ≈ 9 GB for the full
+- **Clustering → K-Means.** Tied with AGNES-Ward on quality (silhouette 0.390 vs 0.392, Davies-Bouldin
+  slightly better for AGNES, Calinski-Harabasz for K-Means; ARI 0.89), but it clusters all 47,185 cars directly in about a second, while AGNES needs ≈ 9 GB for the full
   distance matrix and had to be built on a sample. AGNES was valuable for exploration: the linkage comparison
   showed that single/average/complete link only isolate outliers.
-- **Classification → Decision Tree.** 10 macro-F1 points above KNN, stable across folds, equally good in both
-  countries, thousands of times faster at prediction, and readable. KNN is hurt by the 219-dimensional one-hot
+- **Classification → Decision Tree.** 10 macro-F1 points above KNN, stable across folds, good in both
+  countries (0.842 / 0.852), about 200 times faster at prediction, and readable. KNN is hurt by the 219-dimensional one-hot
   space and by the smaller Egyptian market.
 - **Frequent patterns → Apriori judged by lift.** Clear rules for Budget (old cars, ≤ 2000) and Premium
   (recent automatics, SUVs); lift was essential because two items cover 69–81 % of all cars.
@@ -255,7 +259,7 @@ with Premium. Mid cars sit between two thresholds, so small price differences mo
 
 **The two markets:** Egyptian listings are much newer and mostly automatic, Belarusian ones older and mostly
 manual. Measuring price *within* each country made the two comparable: the same attributes (age, engine size,
-mileage, transmission) explain the price level in both, and the tree is equally accurate for both.
+mileage, transmission) explain the price level in both, and the tree is almost equally accurate for both.
 
 **Failures and limitations**
 
@@ -272,10 +276,10 @@ mileage, transmission) explain the price level in both, and the tree is equally 
 
 Across all 47,362 warehouse listings, a used car's price level in its own market is driven mainly by **age,
 engine size, mileage and transmission**. All three analyses agree: cars built before 2000 form the budget end
-(rules up to 96 % confidence; a 65 %-Budget cluster; Budget F1 0.88), recent automatics and large-engine cars
-form the premium end (rules 84–95 %; a 72 %-Premium cluster), and the middle of the market is the least
+(rules up to 96 % confidence; a 65 %-Budget cluster; Budget F1 0.89), recent automatics and large-engine cars
+form the premium end (rules 84–95 %; a 71 %-Premium cluster), and the middle of the market is the least
 distinct. The most suitable algorithms are **K-Means** for segmentation, the **Decision Tree** for predicting
-the price band (macro-F1 0.842), and **Apriori evaluated by lift** for describing attribute combinations.
+the price band (macro-F1 0.850), and **Apriori evaluated by lift** for describing attribute combinations.
 
 ---
 
