@@ -4,8 +4,8 @@
 **Dataset:** all 47,362 used-car listings of the Phase 1 data warehouse (Belarus + Egypt)
 **Group:** Pola Emad (239571) · Amin Mohamed (247525) · Mazen Moatazbellah (244979)
 
-> All numbers below come from the executed notebooks in `DataMining/`. For the Word/PDF version, paste the
-> plots from each notebook where a figure is mentioned, and paraphrase the explanations in your own words.
+> All numbers below come from the executed notebooks in `DataMining/`. The full submitted version, with every
+> figure embedded and IEEE citations, is `Phase2_Report.docx`.
 
 ---
 
@@ -92,8 +92,6 @@ flowchart TD
     K --> M
     L --> M
 ```
-
-*(Redraw this in draw.io / PowerPoint for the Word version.)*
 
 ---
 
@@ -230,7 +228,6 @@ linkage, metric bars, PCA scatter, price-band mix per cluster, boxplots per clus
   6 points from Manhattan distance, distance weighting and a large k.
 - Per band (tree F1): Budget 0.89, Premium 0.88, **Mid 0.78** (KNN: 0.79 / 0.81 / 0.66). Budget ↔ Premium
   confusions: tree 22, KNN 187 (of 9,437).
-- Per country: tree macro-F1 0.842 (Egypt) and 0.852 (Belarus); KNN 0.690 (Egypt) vs 0.766 (Belarus).
 - Tree's root split: **Year ≤ 2000**; importance: Year 47 %, Engine_CC 14 %, Country 7 %, Kilometers 5.5 %.
 - Prediction time for the 9,437 test cars: tree 0.02 s, KNN ≈ 4 s.
 
@@ -244,12 +241,12 @@ metric bars, confusion matrices, one-vs-rest ROC curves, CV box-plot.*
 **Which algorithm suits the data — and why**
 
 - **Clustering → K-Means.** Tied with AGNES-Ward on quality (silhouette 0.390 vs 0.392, Davies-Bouldin
-  slightly better for AGNES, Calinski-Harabasz for K-Means; ARI 0.89), but it clusters all 47,185 cars directly in about a second, while AGNES needs ≈ 9 GB for the full
+  slightly better for AGNES, Calinski-Harabasz for K-Means; ARI 0.89), but it clusters all 47,185 cars directly, while AGNES needs ≈ 9 GB for the full
   distance matrix and had to be built on a sample. AGNES was valuable for exploration: the linkage comparison
   showed that single/average/complete link only isolate outliers.
-- **Classification → Decision Tree.** 10 macro-F1 points above KNN, stable across folds, good in both
-  countries (0.842 / 0.852), about 200 times faster at prediction, and readable. KNN is hurt by the 219-dimensional one-hot
-  space and by the smaller Egyptian market.
+- **Classification → Decision Tree.** 10 macro-F1 points above KNN, stable across folds, with fewer large
+  mistakes (22 vs 187 Budget ↔ Premium), about 200 times faster at prediction, and readable. KNN is hurt by the 219-dimensional one-hot
+  space, where distances become less informative.
 - **Frequent patterns → Apriori judged by lift.** Clear rules for Budget (old cars, ≤ 2000) and Premium
   (recent automatics, SUVs); lift was essential because two items cover 69–81 % of all cars.
 

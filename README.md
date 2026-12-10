@@ -126,4 +126,4 @@ These older, widely used versions are allowed. **Do not upgrade them.**
 - [x] Comparison table, plots, evaluation-metric justification, critical analysis
 - [ ] Re-read your notebook and **rewrite the explanations / analysis in your own words**
 - [ ] Be able to explain every step and hyperparameter in the discussion
-- [ ] Paste your plots into the Word/PDF version of `Phase2_Report.md`
+- [x] Plots embedded in the Word version of the report (`Phase2_Report.docx`)
