@@ -2,6 +2,10 @@ trial,algorithm,params,result,note
 1,K-Means,k=3 (default guess),silhouette=0.389,
 2,K-Means,k = 2..10 (elbow + silhouette),"best k=3, silhouette=0.389",
 3,K-Means,final k=3,"silhouette=0.390, DB=0.932",final model
-4,AGNES,"single link, k=3 (sample)","silhouette=0.565, smallest cluster=1",
-5,AGNES,single/complete/average/ward x k=2..8 (sample),see tables,
-6,AGNES,"final ward link, k=3, extended to all cars","silhouette=0.392, DB=0.911",final model
+4,AGNES,"single link, k=2 (sample)","silhouette=0.669, smallest cluster=1",
+5,AGNES,"single link, k=3 (sample)","silhouette=0.565, smallest cluster=1",
+6,AGNES,"complete link, k=2 (sample)","silhouette=0.349, smallest cluster=728",
+7,AGNES,"complete link, k=3 (sample)","silhouette=0.323, smallest cluster=29",
+8,AGNES,"average link, k=2 (sample)","silhouette=0.656, smallest cluster=1",
+9,AGNES,"average link, k=3 (sample)","silhouette=0.479, smallest cluster=1",
+10,AGNES,"final complete link, k=2, extended to all cars","silhouette=0.340, DB=1.122",final model

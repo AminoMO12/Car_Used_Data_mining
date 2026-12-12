@@ -38,7 +38,7 @@ The dataset build (`Data/build_dataset.py`), the pre-processing (`preprocessing.
 - **K-Means** chooses k centres, assigns every object to its nearest centre, moves each centre to the mean of
   its objects, and repeats until the centres stop moving.
 - **AGNES** starts with every object as its own cluster and repeatedly merges the two closest clusters; the
-  linkage (single, complete, average, Ward) defines "closest". Cutting the dendrogram gives k clusters.
+  linkage (single, complete, average) defines "closest". Cutting the dendrogram gives k clusters.
 - **Decision Tree** splits the data recursively on the attribute with the highest information gain (lowest
   impurity) until the leaves are pure or a stopping rule applies; a car is classified by following the tests
   to a leaf.
@@ -65,9 +65,10 @@ Kilometers_Driven, Color, Location, Price, Currency`.
 
 **Harmonization:** the warehouse keeps the spelling of each source (e.g. `automatic` vs `Automatic`, Russian
 region names, `Gas` meaning petrol in Egypt but LPG in Belarus, a broken `CitroÃ«n` encoding), so the build
-step aligns the values; columns that exist for only one source (photos, warranty, features …) are left out: (e.g. `mechanical` → Manual, `4X4`/`suv` → SUV,
+step aligns the values (e.g. `mechanical` → Manual, `4X4`/`suv` → SUV,
 `universal` → Wagon, `gasoline`/Egyptian `Gas` → Petrol, colour shades → 13 base colours, Cyrillic brand and
-region names → English, engine litres → cc). The result has 88 brands and **104 locations — the same 104
+region names → English). Columns that exist for only one source (photos, warranty, features …) are left out.
+The result has 88 brands and **104 locations — the same 104
 members as DimLocation in the Phase 1 warehouse**, which confirms the mapping matches Phase 1.
 
 ---
@@ -81,7 +82,7 @@ flowchart TD
     C --> X["Data/carswarehouse.csv<br/>FactCarListing + dimensions export"]
     X --> D["Data/build_dataset.py<br/>align values · keep the common columns"]
     D --> E["Data/used_cars.csv — 47,362 rows"]
-    E --> F["preprocessing.py<br/>duplicates · missing values · PriceBand per country · encode · scale"]
+    E --> F["preprocessing.py<br/>duplicates · missing values · outlier check · PriceBand per country · encode · scale"]
     F --> G["Pola — Frequent Pattern Mining<br/>47,185 transactions → Apriori"]
     F --> H["Amin — Clustering<br/>47,185 cars, 4 numeric attributes → K-Means / AGNES"]
     F --> I["Mazen — Classification<br/>80/20 stratified split → Decision Tree / KNN"]
@@ -95,15 +96,15 @@ flowchart TD
 
 ---
 
-## 4. Pre-processing (the four required checks)
+## 4. Pre-processing (the four required checks + outliers)
 
 Output of `python DataMining/preprocessing.py`:
 
 1. **Missing values / duplicates.**
    - `Engine_CC` is missing for **10** listings (electric cars in `cars.csv`) → filled with the **median**
      (numbers) / most frequent value (text).
-   - **177** listings are exact duplicates of another listing (identical in every field except the ID) →
-     removed. **47,362 → 47,185 cars** are used by every algorithm.
+   - **177** listings are equal to another listing in every column we keep (except the ID) → removed. In the full
+     warehouse export only 40 of them also match in all the other columns; the rest differ in columns we do not use. **47,362 → 47,185 cars** are used by every algorithm.
 2. **Multi-class?** **Yes.** Prices are in two currencies (USD 2019, EGP 2023) and two markets, so a common
    price threshold would just separate the countries. The price level is therefore measured **inside each
    country**: `PriceBand` = the cheapest / middle / most expensive third of that country's listings →
@@ -118,12 +119,22 @@ Output of `python DataMining/preprocessing.py`:
    clustering. `Price` and `PricePct` are removed from the classification inputs to avoid leakage.
 3. **Categorical attributes:** `Country` (2 values), `Brand` (88), `Body` (9), `Transmission` (2), `Fuel` (5),
    `Color` (13), `Location` (104) → **one-hot encoding** (`drop_first=True`), giving **219 features**
-   (216 dummies + `Year, Engine_CC, Kilometers_Driven`). `Model` (≈ 1,100 values), `ListingID` and `Currency`
+   (216 dummies + `Year, Engine_CC, Kilometers_Driven`). `Model` (1,428 values), `ListingID` and `Currency`
    (identical to Country) are dropped. For frequent pattern mining each value becomes an item.
 4. **Normalization:** Year 1942–2023, Engine_CC 200–8,000, Kilometers_Driven 0–1,000,000 — very different
    ranges, so distance-based methods (K-Means, AGNES, KNN) use **StandardScaler** (fitted on the training data
    only for classification). The Decision Tree uses unscaled data (splits are scale-invariant); KNN without
    scaling dropped from macro-F1 0.692 to 0.663, which confirms the need.
+5. **Outliers** (IQR rule inside each country, `outlier_table()` in `preprocessing.py`): reported but **kept**,
+   because most of them are real cars (classics, large engines, 399 new cars with 0 km). Two small groups look
+   like placeholders: 216 Belarus listings with 999,999 or 1,000,000 km and 10 Belarus prices under $100.
+
+   | Attribute | Belarus | Egypt |
+   |---|---|---|
+   | Year | 242 (0.6 %) | 229 (2.6 %) |
+   | Engine_CC | 2,004 (5.2 %) | 1,672 (18.9 %) |
+   | Kilometers_Driven | 562 (1.5 %) | 87 (1.0 %) |
+   | Price | 1,748 (4.6 %) | 545 (6.2 %) |
 
 **Split for classification:** stratified 80/20 → **train 37,748 / test 9,437**, `random_state = 42`,
 5-fold CV for tuning.
@@ -147,7 +158,7 @@ Output of `python DataMining/preprocessing.py`:
 **Computational notes (47,185 cars).** All algorithms run on all cars, with two documented exceptions in
 clustering: (1) AGNES needs the full distance matrix (≈ 8.9 GB), so its hierarchy is built on a random sample
 of 10,000 cars and then every car is assigned to the nearest AGNES cluster centre; (2) while searching for k
-and the linkage, the silhouette is estimated on 10,000 cars (exact silhouette ≈ 50 s per score); the **final
+and the linkage, the silhouette is estimated on 10,000 cars (an exact silhouette takes 20–50 s per score); the **final
 scores of both clustering models are exact on all 47,185 cars**. For KNN tuning the neighbours are found once
 per fold and every k/weighting is evaluated from that list (same predictions as separate KNN runs, ≈ 10×
 faster).
@@ -197,21 +208,36 @@ support–confidence–lift scatter, per-band confidence bars, lift heat-map.*
 
 | Model (scored on all 47,185 cars) | k | Silhouette ↑ | Davies-Bouldin ↓ | Calinski-Harabasz ↑ | Smallest cluster |
 |---|---|---|---|---|---|
-| **K-Means** | 3 | 0.390 | 0.932 | **27,905** | 5,856 |
-| AGNES, Ward (built on 10,000, extended to all) | 3 | **0.392** | **0.911** | 27,672 | 4,799 |
+| K-Means | 2 | 0.363 | 1.105 | **29,124** | 23,405 |
+| **K-Means (chosen)** | 3 | **0.390** | **0.932** | 27,905 | 5,856 |
+| AGNES, complete link (best usable) | 2 | 0.340 | 1.122 | 9,977 | 4,570 |
+| AGNES, complete link | 3 | 0.233 | 1.092 | 6,741 | 1,176 |
 
-- **k:** silhouette peaks at k = 3 (0.389 estimated, 0.390 exact) and falls quickly after; Davies-Bouldin is also lowest at k = 3.
-- **Linkages (sample):** single and average link reach silhouettes of 0.51–0.67 but their smallest cluster is
-  **1 car** (k = 3 single link: 9,998 + 1 + 1 — the chaining effect); complete link isolates 21–29 cars. Only
-  Ward gives usable segments.
-- **Extension:** 94.0 % of the sample cars keep their tree cluster after assigning all cars to the nearest
-  Ward centre.
-- **Agreement:** Adjusted Rand Index **0.89** — both methods find the same structure.
+AGNES is built on 10,000 cars and then extended to all. The linkage trials on the sample:
+
+| Linkage | k = 2: silhouette (sizes) | k = 3: silhouette (sizes) |
+|---|---|---|
+| Single | 0.669 (9,999 + 1) | 0.565 (9,998 + 1 + 1) |
+| **Complete** | **0.349 (9,272 + 728)** | 0.323 (9,243 + 728 + 29) |
+| Average | 0.656 (9,999 + 1) | 0.479 (9,888 + 111 + 1) |
+
+- **k:** silhouette peaks at k = 3 (0.389 estimated, 0.390 exact) and falls quickly after; Davies-Bouldin is
+  also lowest at k = 3. Calinski-Harabasz is the exception, it is highest at k = 2.
+- **Linkages (sample):** single and average link have the highest silhouettes but only cut off one or a few extreme
+  cars, so they give no segments. Complete link with k = 3 only adds a group of 29 cars. The one solution where
+  every cluster has at least 2 % of the cars is **complete link with k = 2**.
+- **Extension:** 96.4 % of the sample cars keep their tree cluster after assigning all cars to the nearest
+  AGNES centre.
+- **Agreement:** Adjusted Rand Index only **0.22**. AGNES separates the large-engine cars (4,570) and keeps the
+  other 90 % in one cluster; K-Means also splits that rest into old and newer cars.
 - **Segments (K-Means):** old high-mileage cheap cars (22,171; ≈ 1998, 302k km, 65 % Budget), newer mainstream
   cars (19,158; ≈ 2013, 130k km, 59 % Premium / 35 % Mid, 34 % Egyptian) and large-engine cars (5,856;
   3.3 L, 82 % automatic, 42 % SUV, 71 % Premium).
+- **Effect of the price:** `PricePct` is one of the four inputs, so the match with the price bands is partly built in.
+  Without it K-Means still finds an old, a newer and a large-engine group (ARI 0.72 with the original): old cars
+  57 % Budget instead of 65 %, newer cars 54 % Premium instead of 59 %, large engines still 71 % Premium.
 
-*Figures: elbow/silhouette/Davies-Bouldin vs k, dendrograms (4 linkages), silhouette & smallest cluster by
+*Figures: elbow/silhouette/Davies-Bouldin vs k, dendrograms (3 linkages), silhouette & smallest cluster by
 linkage, metric bars, PCA scatter, price-band mix per cluster, boxplots per cluster.*
 
 ### 6.3 Classification — Decision Tree vs KNN (Mazen Moatazbellah)
@@ -229,7 +255,10 @@ linkage, metric bars, PCA scatter, price-band mix per cluster, boxplots per clus
 - Per band (tree F1): Budget 0.89, Premium 0.88, **Mid 0.78** (KNN: 0.79 / 0.81 / 0.66). Budget ↔ Premium
   confusions: tree 22, KNN 187 (of 9,437).
 - Tree's root split: **Year ≤ 2000**; importance: Year 47 %, Engine_CC 14 %, Country 7 %, Kilometers 5.5 %.
-- Prediction time for the 9,437 test cars: tree 0.02 s, KNN ≈ 4 s.
+- Per country: the tuned tree has macro-F1 0.852 in Belarus and 0.842 in Egypt. The leading attributes differ: a tree
+  trained only on Belarus uses Year (58 %) and Engine_CC (14 %), one trained only on Egypt uses Transmission (30 %)
+  and Year (22 %).
+- Prediction time for the 9,437 test cars: tree ≈ 0.01–0.02 s, KNN ≈ 4 s.
 
 *Figures: depth vs performance, top of the tree, feature importance, k vs CV-F1 per distance/weighting,
 metric bars, confusion matrices, one-vs-rest ROC curves, CV box-plot.*
@@ -240,12 +269,13 @@ metric bars, confusion matrices, one-vs-rest ROC curves, CV box-plot.*
 
 **Which algorithm suits the data — and why**
 
-- **Clustering → K-Means.** Tied with AGNES-Ward on quality (silhouette 0.390 vs 0.392, Davies-Bouldin
-  slightly better for AGNES, Calinski-Harabasz for K-Means; ARI 0.89), but it clusters all 47,185 cars directly, while AGNES needs ≈ 9 GB for the full
-  distance matrix and had to be built on a sample. AGNES was valuable for exploration: the linkage comparison
-  showed that single/average/complete link only isolate outliers.
+- **Clustering → K-Means.** Better than the best usable AGNES model (complete link, k = 2) on silhouette (0.390 vs
+  0.340), Davies-Bouldin (0.932 vs 1.122) and Calinski-Harabasz (27,905 vs 9,977), and its three segments say more
+  about the market. It also clusters all 47,185 cars directly, while AGNES needs ≈ 9 GB for the full distance matrix
+  and had to be built on a sample. AGNES was useful for exploration: the linkage trials showed that single and average
+  link only isolate outliers, and that a high silhouette can hide a useless clustering.
 - **Classification → Decision Tree.** 10 macro-F1 points above KNN, stable across folds, with fewer large
-  mistakes (22 vs 187 Budget ↔ Premium), about 200 times faster at prediction, and readable. KNN is hurt by the 219-dimensional one-hot
+  mistakes (22 vs 187 Budget ↔ Premium), hundreds of times faster at prediction, and readable. KNN is hurt by the 219-dimensional one-hot
   space, where distances become less informative.
 - **Frequent patterns → Apriori judged by lift.** Clear rules for Budget (old cars, ≤ 2000) and Premium
   (recent automatics, SUVs); lift was essential because two items cover 69–81 % of all cars.
@@ -255,8 +285,8 @@ only 26 weak association rules, the lowest classification F1 for both models, an
 with Premium. Mid cars sit between two thresholds, so small price differences move them across a band.
 
 **The two markets:** Egyptian listings are much newer and mostly automatic, Belarusian ones older and mostly
-manual. Measuring price *within* each country made the two comparable: the same attributes (age, engine size,
-mileage, transmission) explain the price level in both, and the tree is almost equally accurate for both.
+manual. Measuring price *within* each country made the two comparable: the same four attributes (age, engine size, mileage, transmission) matter in both and the tree is almost equally
+accurate (macro-F1 0.852 and 0.842), but their order differs: Year leads in Belarus, Transmission in Egypt.
 
 **Failures and limitations**
 
@@ -273,7 +303,7 @@ mileage, transmission) explain the price level in both, and the tree is almost e
 
 Across all 47,362 warehouse listings, a used car's price level in its own market is driven mainly by **age,
 engine size, mileage and transmission**. All three analyses agree: cars built before 2000 form the budget end
-(rules up to 96 % confidence; a 65 %-Budget cluster; Budget F1 0.89), recent automatics and large-engine cars
+(rules up to 97 % confidence; a 65 %-Budget cluster; Budget F1 0.89), recent automatics and large-engine cars
 form the premium end (rules 84–95 %; a 71 %-Premium cluster), and the middle of the market is the least
 distinct. The most suitable algorithms are **K-Means** for segmentation, the **Decision Tree** for predicting
 the price band (macro-F1 0.850), and **Apriori evaluated by lift** for describing attribute combinations.

@@ -28,7 +28,7 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 # ===========================================================================
 DATA_PATH = Path(__file__).resolve().parent.parent / "Data" / "used_cars.csv"
 
-# ListingID is a surrogate key (no meaning); Model has ~1,100 values (too many to
+# ListingID is a surrogate key (no meaning); Model has 1,428 values (too many to
 # one-hot, largely redundant with Brand); Currency is identical to Country.
 ID_COLS = ["ListingID", "Model", "Currency"]
 DUPLICATE_IGNORE = ["ListingID"]      # two listings equal on everything else = duplicate
@@ -197,6 +197,20 @@ def get_fpm_data() -> pd.DataFrame:
 # ===========================================================================
 # The four pre-processing checks from the module spec (put this in the report)
 # ===========================================================================
+def outlier_table(df: pd.DataFrame) -> pd.DataFrame:
+    """IQR rule (below Q1 - 1.5*IQR or above Q3 + 1.5*IQR) per country.
+    Only reports the outliers; they are kept (reasons in the report)."""
+    rows = []
+    for country, g in df.groupby(CLASS_GROUP_COL):
+        for col in ["Year", "Engine_CC", "Kilometers_Driven", "Price"]:
+            q1, q3 = g[col].quantile([0.25, 0.75])
+            low, high = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+            n = int(((g[col] < low) | (g[col] > high)).sum())
+            rows.append({"Country": country, "Attribute": col, "low": round(low, 1),
+                         "high": round(high, 1), "outliers": n, "percent": round(100 * n / len(g), 1)})
+    return pd.DataFrame(rows)
+
+
 def summary() -> None:
     raw = load_raw()
     probe = raw.copy()
@@ -221,6 +235,11 @@ def summary() -> None:
     num = cleaned.select_dtypes("number").drop(columns=[PRICE_PCT_COL])
     print("4) Numeric ranges (why normalization is needed):")
     print(num.describe().loc[["min", "max"]].round(2).T.to_string())
+    print("5) Outliers (IQR rule inside each country, reported but kept):")
+    print(outlier_table(cleaned).to_string(index=False))
+    km, by = cleaned["Kilometers_Driven"], cleaned["Country"] == "Belarus"
+    print(f"   0 km: {int((km == 0).sum())} cars | Belarus km >= 999,999: {int((by & (km >= 999_999)).sum())}"
+          f" | Belarus price < $100: {int((by & (cleaned['Price'] < 100)).sum())}")
     Xtr, Xte, _, _ = get_classification_data()
     print(f"Encoded features: {Xtr.shape[1]} | train={len(Xtr):,}, test={len(Xte):,}")
 

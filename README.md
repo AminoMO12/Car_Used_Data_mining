@@ -21,7 +21,9 @@ Car_Used_Data_mining/
 │   ├── Mazen_DM.ipynb           # Classification: Decision Tree vs KNN
 │   └── *_trials.csv             # trial log written by each notebook
 ├── figures/                     # every plot of the three notebooks as PNG, for the Word/PDF report
-├── Phase2_Report.md             # group report (results from the executed notebooks)
+├── Phase2_Report.docx           # the report to hand in (Word, with all figures)
+├── Phase2_Report.md             # short version of the report (results from the executed notebooks)
+├── Discussion_Prep.md           # questions and answers for the discussion
 └── README.md
 ```
 
@@ -91,7 +93,7 @@ These older, widely used versions are allowed. **Do not upgrade them.**
    .venv\Scripts\python.exe Data\build_dataset.py
    ```
 
-4. Check that everything works — this prints the four pre-processing checks:
+4. Check that everything works — this prints the pre-processing checks (the four required ones and the outliers):
 
    ```powershell
    .venv\Scripts\python.exe DataMining\preprocessing.py
