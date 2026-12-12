@@ -21,9 +21,6 @@ Car_Used_Data_mining/
 │   ├── Mazen_DM.ipynb           # Classification: Decision Tree vs KNN
 │   └── *_trials.csv             # trial log written by each notebook
 ├── figures/                     # every plot of the three notebooks as PNG, for the Word/PDF report
-├── Phase2_Report.docx           # the report to hand in (Word, with all figures)
-├── Phase2_Report.md             # short version of the report (results from the executed notebooks)
-├── Discussion_Prep.md           # questions and answers for the discussion
 └── README.md
 ```
 
@@ -128,4 +125,4 @@ These older, widely used versions are allowed. **Do not upgrade them.**
 - [x] Comparison table, plots, evaluation-metric justification, critical analysis
 - [ ] Re-read your notebook and **rewrite the explanations / analysis in your own words**
 - [ ] Be able to explain every step and hyperparameter in the discussion
-- [x] Plots embedded in the Word version of the report (`Phase2_Report.docx`)
+- [x] Plots embedded in the Word version of the report
