@@ -27,7 +27,7 @@ Car_Used_Data_mining/
 └── README.md
 ```
 
-Each member owns **one category**, using the algorithms taught in the labs:
+Each member owns **one category**:
 
 | Member | Category | Algorithms |
 |---|---|---|

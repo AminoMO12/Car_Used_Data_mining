@@ -20,11 +20,11 @@ the same 47,362 listings to answer three questions:
 
 ### Work split
 
-| Member | Category | Algorithm(s) | Source in the course |
-|---|---|---|---|
-| **Pola Emad** | Frequent Pattern Mining | **Apriori** (hand-written, verified with mlxtend) | Lab 5, Association Rules lecture |
-| **Amin Mohamed** | Clustering | **K-Means** vs **AGNES** (agglomerative hierarchical) | Clustering lab, Lecture 7 |
-| **Mazen Moatazbellah** | Classification | **Decision Tree** vs **K-Nearest Neighbours** | Lab 4, Lectures 8–9 |
+| Member | Category | Algorithm(s) |
+|---|---|---|
+| **Pola Emad** | Frequent Pattern Mining | **Apriori** (hand-written, verified with mlxtend) |
+| **Amin Mohamed** | Clustering | **K-Means** vs **AGNES** (agglomerative hierarchical) |
+| **Mazen Moatazbellah** | Classification | **Decision Tree** vs **K-Nearest Neighbours** |
 
 The dataset build (`Data/build_dataset.py`), the pre-processing (`preprocessing.py`), the evaluation helpers
 (`evaluation.py`) and this report are group work; each notebook (`<Name>_DM.ipynb`) and its trial log
@@ -117,6 +117,13 @@ Output of `python DataMining/preprocessing.py`:
 
    `PricePct` (the car's price percentile in its country, 0–1) is the currency-free price used for
    clustering. `Price` and `PricePct` are removed from the classification inputs to avoid leakage.
+
+   **Why classification and not regression?** The original target, `Price`, is continuous, so regression
+   would normally come first. We did not use it because (1) the prices are in two currencies from different years
+   (USD 2019, EGP 2023), so one regression would mainly learn the country; (2) the price is very skewed (1 to
+   6,200,000), so RMSE would be dominated by a few expensive cars; (3) the question is the price *level* inside each
+   market, which is comparable across both countries. The bands make the target categorical, so the brief's rule
+   applies: two **classification** algorithms.
 3. **Categorical attributes:** `Country` (2 values), `Brand` (88), `Body` (9), `Transmission` (2), `Fuel` (5),
    `Color` (13), `Location` (104) → **one-hot encoding** (`drop_first=True`), giving **219 features**
    (216 dummies + `Year, Engine_CC, Kilometers_Driven`). `Model` (1,428 values), `ListingID` and `Currency`
@@ -169,9 +176,9 @@ faster).
 
 ### 6.1 Frequent Pattern Mining — Apriori (Pola Emad)
 
-**Implementation.** Apriori was written step by step as in Lab 5 (L₁ → join → prune → count → Lₖ, then rule
-generation). It reproduces the lab's worked example exactly and returns the **same 1,243 itemsets with
-identical supports** as `mlxtend`, and runs faster than it on the 47,185 transactions (≈ 0.1 s vs ≈ 1 s).
+**Implementation.** Apriori was written step by step (L₁ → join → prune → count → Lₖ, then rule
+generation). It reproduces a small worked example exactly and returns the **same 1,243 itemsets with
+identical supports** as `mlxtend`, and runs faster than it on the 47,185 transactions (0.10 s vs 0.72 s in the saved run, about 7× faster).
 
 **Effect of the thresholds** (rules at min confidence 0.6):
 
@@ -245,20 +252,20 @@ linkage, metric bars, PCA scatter, price-band mix per cluster, boxplots per clus
 | Model | Train acc | Test acc | Macro-precision | Macro-recall | **Macro-F1** | ROC-AUC |
 |---|---|---|---|---|---|---|
 | Decision Tree (default, entropy, no limit) | 0.999 | 0.835 | 0.835 | 0.835 | 0.835 | 0.876 |
-| **Decision Tree (tuned: Gini, max_depth 16)** | 0.922 | **0.849** | 0.851 | 0.849 | **0.850** | **0.914** |
+| **Decision Tree (tuned: entropy, max_depth 16)** | 0.923 | **0.840** | 0.840 | 0.841 | **0.840** | **0.911** |
 | KNN (default, k = 5, Euclidean) | 0.798 | 0.691 | 0.695 | 0.691 | 0.692 | 0.853 |
 | KNN (tuned: k = 51, Manhattan, distance) | – | 0.752 | 0.751 | 0.752 | 0.752 | 0.901 |
 
-- 5-fold CV macro-F1: Decision Tree **0.837 ± 0.001**, KNN **0.738 ± 0.008**.
-- Tuning: the tree's depth limit more than halved the train/test gap (16 → 7 points) and improved test F1; KNN gained
+- 5-fold CV macro-F1: Decision Tree **0.833 ± 0.003**, KNN **0.738 ± 0.008**.
+- Tuning: the tree's depth limit roughly halved the train/test gap (16 → 8 points) and improved test F1; KNN gained
   6 points from Manhattan distance, distance weighting and a large k.
-- Per band (tree F1): Budget 0.89, Premium 0.88, **Mid 0.78** (KNN: 0.79 / 0.81 / 0.66). Budget ↔ Premium
-  confusions: tree 22, KNN 187 (of 9,437).
-- Tree's root split: **Year ≤ 2000**; importance: Year 47 %, Engine_CC 14 %, Country 7 %, Kilometers 5.5 %.
-- Per country: the tuned tree has macro-F1 0.852 in Belarus and 0.842 in Egypt. The leading attributes differ: a tree
-  trained only on Belarus uses Year (58 %) and Engine_CC (14 %), one trained only on Egypt uses Transmission (30 %)
-  and Year (22 %).
-- Prediction time for the 9,437 test cars: tree ≈ 0.01–0.02 s, KNN ≈ 4 s.
+- Per band (tree F1): Budget 0.88, Premium 0.88, **Mid 0.76** (KNN: 0.79 / 0.81 / 0.66). Budget ↔ Premium
+  confusions: tree 20, KNN 187 (of 9,437).
+- Tree's root split: **Year ≤ 2001**; importance: Year 46 %, Engine_CC 13.5 %, Country 6 %, Kilometers 6 %.
+- Per country: the tuned tree has macro-F1 0.841 in Belarus and 0.836 in Egypt. The leading attributes differ: a tree
+  trained only on Belarus uses Year (59 %) and Engine_CC (14 %), one trained only on Egypt uses Transmission (28 %)
+  and Year (23 %).
+- Prediction time for the 9,437 test cars: tree ≈ 0.02 s, KNN ≈ 4–15 s (depends on the machine).
 
 *Figures: depth vs performance, top of the tree, feature importance, k vs CV-F1 per distance/weighting,
 metric bars, confusion matrices, one-vs-rest ROC curves, CV box-plot.*
@@ -274,8 +281,8 @@ metric bars, confusion matrices, one-vs-rest ROC curves, CV box-plot.*
   about the market. It also clusters all 47,185 cars directly, while AGNES needs ≈ 9 GB for the full distance matrix
   and had to be built on a sample. AGNES was useful for exploration: the linkage trials showed that single and average
   link only isolate outliers, and that a high silhouette can hide a useless clustering.
-- **Classification → Decision Tree.** 10 macro-F1 points above KNN, stable across folds, with fewer large
-  mistakes (22 vs 187 Budget ↔ Premium), hundreds of times faster at prediction, and readable. KNN is hurt by the 219-dimensional one-hot
+- **Classification → Decision Tree.** About 9 macro-F1 points above KNN (0.840 vs 0.752; 10 in cross-validation), stable across folds, with fewer large
+  mistakes (20 vs 187 Budget ↔ Premium), hundreds of times faster at prediction, and readable. KNN is hurt by the 219-dimensional one-hot
   space, where distances become less informative.
 - **Frequent patterns → Apriori judged by lift.** Clear rules for Budget (old cars, ≤ 2000) and Premium
   (recent automatics, SUVs); lift was essential because two items cover 69–81 % of all cars.
@@ -286,7 +293,7 @@ with Premium. Mid cars sit between two thresholds, so small price differences mo
 
 **The two markets:** Egyptian listings are much newer and mostly automatic, Belarusian ones older and mostly
 manual. Measuring price *within* each country made the two comparable: the same four attributes (age, engine size, mileage, transmission) matter in both and the tree is almost equally
-accurate (macro-F1 0.852 and 0.842), but their order differs: Year leads in Belarus, Transmission in Egypt.
+accurate (macro-F1 0.841 and 0.836), but their order differs: Year leads in Belarus, Transmission in Egypt.
 
 **Failures and limitations**
 
@@ -303,10 +310,10 @@ accurate (macro-F1 0.852 and 0.842), but their order differs: Year leads in Bela
 
 Across all 47,362 warehouse listings, a used car's price level in its own market is driven mainly by **age,
 engine size, mileage and transmission**. All three analyses agree: cars built before 2000 form the budget end
-(rules up to 97 % confidence; a 65 %-Budget cluster; Budget F1 0.89), recent automatics and large-engine cars
+(rules up to 97 % confidence; a 65 %-Budget cluster; Budget F1 0.88), recent automatics and large-engine cars
 form the premium end (rules 84–95 %; a 71 %-Premium cluster), and the middle of the market is the least
 distinct. The most suitable algorithms are **K-Means** for segmentation, the **Decision Tree** for predicting
-the price band (macro-F1 0.850), and **Apriori evaluated by lift** for describing attribute combinations.
+the price band (macro-F1 0.840), and **Apriori evaluated by lift** for describing attribute combinations.
 
 ---
 

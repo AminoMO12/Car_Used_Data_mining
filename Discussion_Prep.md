@@ -29,7 +29,10 @@ text with the most frequent value.
 **Q: Is it binary or multi-class? Why not regression on the price?**
 Multi-class, 3 classes. Price is in two currencies (USD and EGP) and two markets, so the raw price cannot be compared
 across countries. We rank each car's price inside its own country and cut it into thirds: Budget / Mid / Premium
-(~33 % each). Limits: Belarus ≤ $2,999 / ≤ $7,300; Egypt ≤ 230,000 / ≤ 430,000 EGP.
+(~33 % each). Limits: Belarus ≤ $2,999 / ≤ $7,300; Egypt ≤ 230,000 / ≤ 430,000 EGP. Regression would fit a continuous price, but
+(1) one regression over USD and EGP prices mainly learns the country, (2) the price is very skewed (1 to 6,200,000) so
+RMSE is dominated by a few expensive cars, and (3) our question is the price level in each market. The bands make the
+target categorical, so the brief says: two classification algorithms.
 
 **Q: How did you handle categorical attributes?**
 One-hot encoding with `drop_first=True` (the dropped column is implied when all others are 0) → 219 features.
@@ -76,8 +79,8 @@ By trials: 0.03 → 2,706 itemsets / 8,231 rules (too many, rare and noisy); 0.2
 0.05 → 1,243 / 3,480, a balance.
 
 **Q: How do you know your implementation is correct?**
-It reproduces the lab example exactly, and on the car data it returns the same 1,243 itemsets with identical supports as
-`mlxtend` (0.11 s vs 0.95 s).
+It reproduces a small worked example exactly, and on the car data it returns the same 1,243 itemsets with identical supports as
+`mlxtend` (0.10 s vs 0.72 s in the saved run, about 7× faster; times depend on the machine).
 
 **Q: How did you turn numbers into items?**
 Cut into ranges: Year (<2000, 2000–2009, 2010–2015, 2016+), Engine (<1,400, 1,400–2,000, >2,000 cc),
@@ -161,15 +164,16 @@ Entropy measures how mixed the bands are at a node. Information gain = entropy b
 The tree splits on the highest gain and repeats until leaves are pure or a stopping rule applies.
 
 **Q: Why did the default tree overfit, and how did you fix it?**
-Depth 49, 5,531 leaves: 99.9 % train vs 83.5 % test. GridSearchCV chose Gini, max_depth 16: 92.2 % train,
-macro-F1 0.850 test, gap 16 → 7 points.
+Depth 49, 5,531 leaves: 99.9 % train vs 83.5 % test. GridSearchCV (criterion fixed to entropy) chose max_depth 16: 92.3 % train,
+macro-F1 0.840 test, gap 16 → 8 points.
 
 **Q: Entropy vs Gini?**
-Both measure impurity; Gini avoids the logarithm and usually gives very similar trees. The grid search picked Gini.
+Both measure impurity; Gini avoids the logarithm and usually gives very similar trees. We use information gain
+(entropy), so we kept entropy only. With Gini the tuned tree would reach macro-F1 0.850, almost the same as 0.840.
 
 **Q: Explain KNN. Why is it slow?**
 Stores all training cars; for a new car finds the k closest and takes the majority band. Every prediction compares the
-car with all 37,748 training cars (≈ 4 s for the test set vs about 0.02 s for the tree).
+car with all 37,748 training cars (about 4–15 s for the test set, depending on the machine, vs about 0.02 s for the tree).
 
 **Q: Why Manhattan and distance weighting?**
 CV showed Manhattan beats Euclidean for every k (with many 0/1 columns, Euclidean squares lots of small differences);
@@ -183,19 +187,19 @@ It averages F1 over the 3 bands equally, so a model can't hide a weak band. Accu
 are balanced.
 
 **Q: What does the confusion matrix tell you?**
-Mid is the hardest band (tree F1 0.78, KNN 0.66). Budget ↔ Premium mix-ups: tree 22, KNN 187 out of 9,437.
+Mid is the hardest band (tree F1 0.76, KNN 0.66). Budget ↔ Premium mix-ups: tree 20, KNN 187 out of 9,437.
 
 **Q: Which classifier is better, and why?**
-Decision Tree: macro-F1 0.850 vs 0.752, CV 0.837 vs 0.738, far fewer Budget ↔ Premium mistakes (22 vs 187), much faster,
-readable. Root split: Year ≤ 2000; Year has 47 % of the importance.
+Decision Tree: macro-F1 0.840 vs 0.752, CV 0.833 vs 0.738, far fewer Budget ↔ Premium mistakes (20 vs 187), much faster,
+readable. Root split: Year ≤ 2001; Year has 46 % of the importance.
 
 **Q: Does the tree work for both countries?**
-Yes: macro-F1 0.852 in Belarus and 0.842 in Egypt. But the leading attributes differ: a tree trained only on Belarus uses
-Year (58 %) and engine size (14 %); one trained only on Egypt uses transmission (30 %), then Year (22 %).
+Yes: macro-F1 0.841 in Belarus and 0.836 in Egypt. But the leading attributes differ: a tree trained only on Belarus uses
+Year (59 %) and engine size (14 %); one trained only on Egypt uses transmission (28 %), then Year (23 %).
 
 **Q: What is cross-validation and why use it?**
 The training set is split into 5 parts; each part is used once for validation. It tunes settings without touching the
-test set, and shows how stable a model is (tree ± 0.001).
+test set, and shows how stable a model is (tree ± 0.003).
 
 **Q: Limitations?**
 Artificial band limits; 219 one-hot features hurt KNN (curse of dimensionality); one 80/20 split (supported by CV).

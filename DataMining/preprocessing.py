@@ -23,35 +23,24 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 
-# ===========================================================================
-# SETTINGS - the only part you edit (agree on it as a group)
-# ===========================================================================
 DATA_PATH = Path(__file__).resolve().parent.parent / "Data" / "used_cars.csv"
 
-# ListingID is a surrogate key (no meaning); Model has 1,428 values (too many to
-# one-hot, largely redundant with Brand); Currency is identical to Country.
 ID_COLS = ["ListingID", "Model", "Currency"]
-DUPLICATE_IGNORE = ["ListingID"]      # two listings equal on everything else = duplicate
+DUPLICATE_IGNORE = ["ListingID"]
 
-# --- Classification target -------------------------------------------------
-CLASS_TARGET = "PriceBand"            # the label you classify (categorical)
-POSITIVE_CLASS = None                 # None => multi-class (3 classes here)
-CLASS_LABEL_FROM = "Price"            # derive the label by binning this column ...
-CLASS_GROUP_COL = "Country"           # ... separately inside each country
-CLASS_BANDS = 3                       # number of price bands (quantile cut)
+CLASS_TARGET = "PriceBand"
+POSITIVE_CLASS = None
+CLASS_LABEL_FROM = "Price"
+CLASS_GROUP_COL = "Country"
+CLASS_BANDS = 3
 CLASS_BAND_NAMES = ["Budget", "Mid", "Premium"]
-PRICE_PCT_COL = "PricePct"            # price percentile inside the country (0-1)
-CLASS_LEAK_COLS = ["Price", PRICE_PCT_COL]   # both would make the band trivial
+PRICE_PCT_COL = "PricePct"
+CLASS_LEAK_COLS = ["Price", PRICE_PCT_COL]
 
-NUMERIC_AS_TEXT = []                  # numbers stored as text in the CSV (none here)
+NUMERIC_AS_TEXT = []
 
-# --- Clustering ------------------------------------------------------------
-# Meaningful numeric columns (avoids one-hot columns dominating the distance).
-# PricePct instead of Price, so USD and EGP prices are comparable.
 CLUSTER_COLS = ["Year", "Engine_CC", "Kilometers_Driven", PRICE_PCT_COL]
 
-# --- Frequent Pattern Mining ----------------------------------------------
-# Categorical columns turned into market-basket "items" (each value an item).
 FPM_ITEM_COLS = ["Country", "Brand", "Body", "Transmission", "Fuel", "Color", "PriceBand"]
 
 RANDOM_STATE = 42
@@ -59,9 +48,6 @@ TEST_SIZE = 0.20
 CV_FOLDS = 5
 
 
-# ===========================================================================
-# Step 1 - load and clean
-# ===========================================================================
 def load_raw() -> pd.DataFrame:
     """Read the CSV exactly as it is on disk."""
     return pd.read_csv(DATA_PATH)
@@ -87,16 +73,16 @@ def add_class_label(df: pd.DataFrame) -> pd.DataFrame:
 def clean(df: pd.DataFrame) -> pd.DataFrame:
     """Missing values, duplicates, wrong types. The label stays as text here."""
     df = df.copy()
-    for col in _text_cols(df):                       # " " or "" -> missing
+    for col in _text_cols(df):
         df[col] = df[col].str.strip().replace("", np.nan)
-    for col in NUMERIC_AS_TEXT:                      # "29.85" -> 29.85
+    for col in NUMERIC_AS_TEXT:
         df[col] = pd.to_numeric(df[col], errors="coerce")
     keys = [c for c in df.columns if c not in DUPLICATE_IGNORE]
-    df = df.drop_duplicates(subset=keys)             # identical listings (ID ignored)
+    df = df.drop_duplicates(subset=keys)
     df = df.drop(columns=[c for c in ID_COLS if c in df.columns])
-    df = add_class_label(df)                         # PricePct + PriceBand per country
-    df = df.dropna(subset=[CLASS_TARGET])            # a row without a label is useless
-    for col in df.columns:                           # fill the remaining gaps
+    df = add_class_label(df)
+    df = df.dropna(subset=[CLASS_TARGET])
+    for col in df.columns:
         if df[col].isna().any():
             if pd.api.types.is_numeric_dtype(df[col]):
                 df[col] = df[col].fillna(df[col].median())
@@ -105,9 +91,6 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
-# ===========================================================================
-# Step 2 - encode
-# ===========================================================================
 def encode_label(y: pd.Series) -> pd.Series:
     """Binary label -> 1/0 (POSITIVE_CLASS = 1). Multi-class -> 0..k-1."""
     if POSITIVE_CLASS is not None and y.nunique() == 2:
@@ -121,9 +104,6 @@ def encode_features(X: pd.DataFrame) -> pd.DataFrame:
     return pd.get_dummies(X, columns=_text_cols(X), drop_first=True, dtype=int)
 
 
-# ===========================================================================
-# Step 3 - split and scale (one function per task)
-# ===========================================================================
 def _scale(X_train, X_test):
     """StandardScaler fitted on the training set only (no information leak)."""
     scaler = StandardScaler().fit(X_train)
@@ -152,15 +132,12 @@ def get_clustering_data(numeric_only: bool = False):
     Returns X_scaled, label (only for profiling AFTER clustering), cleaned raw data."""
     df = clean(load_raw())
     label = encode_label(df[CLASS_TARGET])
-    base = df.drop(columns=[CLASS_TARGET, "Price"])  # raw price: two currencies
+    base = df.drop(columns=[CLASS_TARGET, "Price"])
     X = base[CLUSTER_COLS].copy() if numeric_only else encode_features(base)
     X_scaled = pd.DataFrame(StandardScaler().fit_transform(X), columns=X.columns, index=df.index)
     return X_scaled, label, df
 
 
-# ===========================================================================
-# Step 4 - frequent-pattern-mining transactions (one-hot "items")
-# ===========================================================================
 def _bin_numeric(df: pd.DataFrame) -> pd.DataFrame:
     """Turn the numeric columns into readable categorical bands ("items")."""
     out = pd.DataFrame(index=df.index)
@@ -183,10 +160,10 @@ def get_fpm_data() -> pd.DataFrame:
     Ready for mlxtend apriori or the hand-written Apriori."""
     df = clean(load_raw())
     parts = []
-    for col in FPM_ITEM_COLS:                        # categorical values -> items
+    for col in FPM_ITEM_COLS:
         vals = col + "=" + df[col].astype(str)
         parts.append(pd.get_dummies(vals, prefix="", prefix_sep=""))
-    binned = _bin_numeric(df)                        # numeric bands -> items
+    binned = _bin_numeric(df)
     for col in binned.columns:
         parts.append(pd.get_dummies(binned[col], prefix="", prefix_sep=""))
     trans = pd.concat(parts, axis=1)
@@ -194,9 +171,6 @@ def get_fpm_data() -> pd.DataFrame:
     return trans.astype(bool)
 
 
-# ===========================================================================
-# The four pre-processing checks from the module spec (put this in the report)
-# ===========================================================================
 def outlier_table(df: pd.DataFrame) -> pd.DataFrame:
     """IQR rule (below Q1 - 1.5*IQR or above Q3 + 1.5*IQR) per country.
     Only reports the outliers; they are kept (reasons in the report)."""

@@ -26,11 +26,8 @@ OUT = HERE / "used_cars.csv"
 COLUMNS = ["ListingID", "Country", "Brand", "Model", "Body", "Transmission", "Year", "Fuel",
            "Engine_CC", "Kilometers_Driven", "Color", "Location", "Price", "Currency"]
 
-# ---------------------------------------------------------------------------
-# value maps (lower-case source value -> common value)
-# ---------------------------------------------------------------------------
 BRAND = {"mercedes-benz": "Mercedes", "citroën": "Citroen",
-         "citroã«n": "Citroen",          # "Citroën" stored with a broken encoding in the warehouse
+         "citroã«n": "Citroen",
          "ssang yong": "SsangYong", "ssangyong": "SsangYong", "ваз": "Lada", "газ": "GAZ", "заз": "ZAZ",
          "москвич": "Moskvich", "уаз": "UAZ"}
 
@@ -46,11 +43,10 @@ BODY = {"sedan": "Sedan", "limousine": "Sedan",
 
 TRANSMISSION = {"automatic": "Automatic", "manual": "Manual", "mechanical": "Manual"}
 
-# In the Egyptian listings "Gas" means petrol (gasoline); "Natural Gas" is CNG.
 FUEL = {"gas": "Petrol", "gasoline": "Petrol", "natural gas": "Gas (LPG/CNG)",
         "diesel": "Diesel", "hybrid": "Hybrid", "hybrid-petrol": "Hybrid",
         "hybrid-diesel": "Hybrid", "electric": "Electric"}
-BELARUS_FUEL = {"gas": "Gas (LPG/CNG)"}          # in cars.csv "gas" is LPG/CNG
+BELARUS_FUEL = {"gas": "Gas (LPG/CNG)"}
 
 COLOR = {"silver": "Silver", "black": "Black", "white": "White",
          "gray": "Grey", "grey": "Grey", "light grey": "Grey",
@@ -68,7 +64,7 @@ REGION = {"Минская обл.": "Minsk Region", "Гомельская обл
 
 
 def _map(series, mapping, keep_unknown=True):
-    low = series.astype(str).str.strip().str.lower().str.replace("_", " ")  # "Pick_up" -> "pick up"
+    low = series.astype(str).str.strip().str.lower().str.replace("_", " ")
     out = low.map(mapping)
     return out.fillna(series.astype(str).str.strip()) if keep_unknown else out
 
@@ -80,7 +76,7 @@ def load_warehouse() -> pd.DataFrame:
 def load_egypt(w: pd.DataFrame) -> pd.DataFrame:
     e = w[w["SourceName"] == "Egypt-Used-Car-Price.csv"]
     return pd.DataFrame({
-        "ListingID": "EG-" + e["FactListingKey"].astype(int).astype(str),   # warehouse key
+        "ListingID": "EG-" + e["FactListingKey"].astype(int).astype(str),
         "Country": "Egypt",
         "Brand": _map(e["MakeName"], BRAND),
         "Model": e["ModelName"].astype(str).str.strip(),
@@ -99,7 +95,7 @@ def load_egypt(w: pd.DataFrame) -> pd.DataFrame:
 def load_belarus(w: pd.DataFrame) -> pd.DataFrame:
     c = w[w["SourceName"] == "Cars.csv"]
     return pd.DataFrame({
-        "ListingID": "BY-" + c["FactListingKey"].astype(int).astype(str),   # warehouse key
+        "ListingID": "BY-" + c["FactListingKey"].astype(int).astype(str),
         "Country": "Belarus",
         "Brand": _map(c["MakeName"], BRAND),
         "Model": c["ModelName"].astype(str).str.strip(),
@@ -107,7 +103,7 @@ def load_belarus(w: pd.DataFrame) -> pd.DataFrame:
         "Transmission": _map(c["Transmission"], TRANSMISSION),
         "Year": c["ModelYear"].astype(int),
         "Fuel": _map(c["FuelType"], {**FUEL, **BELARUS_FUEL}),
-        "Engine_CC": c["EngineCapacityCC"],                    # already cc in the warehouse
+        "Engine_CC": c["EngineCapacityCC"],
         "Kilometers_Driven": c["OdometerValue"].astype(int),
         "Color": _map(c["Color"], COLOR),
         "Location": c["RegionName"].map(REGION).fillna(c["RegionName"]),
@@ -116,9 +112,8 @@ def load_belarus(w: pd.DataFrame) -> pd.DataFrame:
 
 
 def build() -> pd.DataFrame:
-    w = load_warehouse().sort_values("FactListingKey")      # warehouse order (key 1..47,362)
+    w = load_warehouse().sort_values("FactListingKey")
     df = pd.concat([load_belarus(w), load_egypt(w)], ignore_index=True)[COLUMNS]
-    # keep brand spelling consistent across sources (e.g. "BMW" vs "bmw")
     canon = df.groupby(df["Brand"].str.lower())["Brand"].agg(lambda s: s.value_counts().index[0])
     df["Brand"] = df["Brand"].str.lower().map(canon)
     return df
